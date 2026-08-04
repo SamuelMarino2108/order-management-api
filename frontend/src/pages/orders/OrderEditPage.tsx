@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { useNavigate, useParams, Link } from 'react-router-dom';
 import { ordersApi } from '../../api/orders.api';
 import { productsApi } from '../../api/products.api';
@@ -9,11 +9,11 @@ import type {
 } from '../../types';
 import { LoadingSpinner } from '../../components/common/LoadingSpinner';
 import { Badge } from '../../components/common/Badge';
+import { ProductSelector } from '../../components/orders/ProductSelector';
 import { formatDate, formatNumber } from '../../utils/helpers';
 import { getErrorMessage } from '../../api/client';
 import {
   ArrowLeft,
-  Plus,
   Trash2,
   Package,
   AlertTriangle,
@@ -42,10 +42,6 @@ export const OrderEditPage: React.FC = () => {
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
-
-  // Toolbar selector
-  const [selectedProductId, setSelectedProductId] = useState<number | ''>('');
-  const [itemQuantity, setItemQuantity] = useState<number | ''>(1);
 
   useEffect(() => {
     const loadOrderAndProducts = async () => {
@@ -80,34 +76,34 @@ export const OrderEditPage: React.FC = () => {
     loadOrderAndProducts();
   }, [id]);
 
-  const handleAddItem = () => {
-    if (!selectedProductId || !itemQuantity || itemQuantity <= 0) return;
-
-    const prod = availableProducts.find((p) => p.id === selectedProductId);
-    if (!prod) return;
-
-    const existingIndex = items.findIndex((i) => i.productId === selectedProductId);
+  const handleProductAdded = (product: ProductResponseDto, quantity: number) => {
+    const existingIndex = items.findIndex((i) => i.productId === product.id);
     if (existingIndex >= 0) {
       const updated = [...items];
-      updated[existingIndex].quantity += Number(itemQuantity);
+      updated[existingIndex].quantity += Number(quantity);
       setItems(updated);
     } else {
-      setItems([
-        ...items,
+      setItems((prev) => [
+        ...prev,
         {
-          productId: prod.id,
-          productCode: prod.code,
-          productName: prod.name,
-          productType: prod.type,
-          productUnit: prod.unit,
-          quantity: Number(itemQuantity),
+          productId: product.id,
+          productCode: product.code,
+          productName: product.name,
+          productType: product.type,
+          productUnit: product.unit,
+          quantity: Number(quantity),
         },
       ]);
     }
-
-    setSelectedProductId('');
-    setItemQuantity(1);
   };
+
+  const alreadyAddedMap = useMemo(() => {
+    const map: Record<number, number> = {};
+    items.forEach((i) => {
+      map[i.productId] = i.quantity;
+    });
+    return map;
+  }, [items]);
 
   const handleUpdateQuantity = (productId: number, newQty: number) => {
     if (newQty <= 0) return;
@@ -267,73 +263,13 @@ export const OrderEditPage: React.FC = () => {
           </div>
 
           <div className="card-body">
-            {/* Add Item Row Picker */}
-            <div
-              style={{
-                display: 'flex',
-                gap: '12px',
-                alignItems: 'flex-end',
-                padding: '16px',
-                backgroundColor: 'var(--bg-subtle)',
-                borderRadius: 'var(--radius-md)',
-                marginBottom: '20px',
-                flexWrap: 'wrap',
-              }}
-            >
-              <div className="form-group" style={{ flex: 2, minWidth: '240px', margin: 0 }}>
-                <label className="form-label" htmlFor="edit-prod-select">
-                  Agregar otro producto del catálogo
-                </label>
-                <select
-                  id="edit-prod-select"
-                  className="form-select"
-                  value={selectedProductId}
-                  onChange={(e) =>
-                    setSelectedProductId(e.target.value ? Number(e.target.value) : '')
-                  }
-                >
-                  <option value="">-- Buscar producto --</option>
-                  {availableProducts.map((p) => (
-                    <option key={p.id} value={p.id}>
-                      [{p.code}] {p.name} ({p.unit}) - {p.type}
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              <div className="form-group" style={{ width: '130px', margin: 0 }}>
-                <label className="form-label" htmlFor="edit-prod-qty">
-                  Cantidad
-                </label>
-                <input
-                  id="edit-prod-qty"
-                  type="number"
-                  min="1"
-                  className="form-control"
-                  value={itemQuantity}
-                  onChange={(e) =>
-                    setItemQuantity(e.target.value ? Number(e.target.value) : '')
-                  }
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter') {
-                      e.preventDefault();
-                      handleAddItem();
-                    }
-                  }}
-                />
-              </div>
-
-              <button
-                type="button"
-                className="btn btn-secondary"
-                onClick={handleAddItem}
-                disabled={!selectedProductId || !itemQuantity || itemQuantity <= 0}
-                style={{ height: '38px' }}
-              >
-                <Plus size={16} />
-                Agregar Fila
-              </button>
-            </div>
+            {/* Modern Grouped Product Selector */}
+            <ProductSelector
+              products={availableProducts}
+              onAddProduct={handleProductAdded}
+              alreadyAddedItemMap={alreadyAddedMap}
+              disabled={submitting}
+            />
 
             {/* Items Table */}
             {items.length === 0 ? (
