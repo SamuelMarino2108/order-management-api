@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { Modal } from './Modal';
-import { AlertTriangle } from 'lucide-react';
+import { AlertTriangle, Lock, Eye, EyeOff } from 'lucide-react';
 
 interface ConfirmModalProps {
   isOpen: boolean;
@@ -28,14 +28,17 @@ export const ConfirmModal: React.FC<ConfirmModalProps> = ({
   isLoading = false,
 }) => {
   const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
 
   const handleConfirm = async () => {
     await onConfirm(requirePassword ? password : undefined);
     setPassword('');
+    setShowPassword(false);
   };
 
   const handleClose = () => {
     setPassword('');
+    setShowPassword(false);
     onClose();
   };
 
@@ -86,15 +89,30 @@ export const ConfirmModal: React.FC<ConfirmModalProps> = ({
           <label className="form-label" htmlFor="confirm-pass">
             Ingrese su contraseña de Administrador para confirmar:
           </label>
-          <input
-            id="confirm-pass"
-            type="password"
-            className="form-control"
-            placeholder="Su contraseña de Administrador"
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            autoFocus
-          />
+          <div className="input-group">
+            <span className="input-icon">
+              <Lock size={16} />
+            </span>
+            <input
+              id="confirm-pass"
+              type={showPassword ? 'text' : 'password'}
+              className="form-control"
+              placeholder="Su contraseña de Administrador"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              autoFocus
+            />
+            <button
+              type="button"
+              className="input-action-btn"
+              onClick={() => setShowPassword(!showPassword)}
+              tabIndex={-1}
+              aria-label={showPassword ? 'Ocultar contraseña' : 'Mostrar contraseña'}
+              title={showPassword ? 'Ocultar contraseña' : 'Mostrar contraseña'}
+            >
+              {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
+            </button>
+          </div>
         </div>
       )}
     </Modal>

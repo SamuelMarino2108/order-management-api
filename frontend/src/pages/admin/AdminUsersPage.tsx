@@ -23,6 +23,9 @@ import {
   AlertCircle,
   CheckCircle2,
   Building2,
+  Lock,
+  Eye,
+  EyeOff,
 } from 'lucide-react';
 import axios from 'axios';
 
@@ -49,9 +52,16 @@ export const AdminUsersPage: React.FC = () => {
     fullName: '',
     email: '',
     password: '',
+    confirmPassword: '',
     role: 1, // 0 = Admin, 1 = Normal
     companyIds: [] as number[],
   });
+
+  // Password visibility states
+  const [showCreatePassword, setShowCreatePassword] = useState(false);
+  const [showCreateConfirmPassword, setShowCreateConfirmPassword] = useState(false);
+  const [showEditPassword, setShowEditPassword] = useState(false);
+  const [showEditConfirmPassword, setShowEditConfirmPassword] = useState(false);
 
   const loadData = async () => {
     setLoading(true);
@@ -79,9 +89,12 @@ export const AdminUsersPage: React.FC = () => {
       fullName: '',
       email: '',
       password: '',
+      confirmPassword: '',
       role: 1,
       companyIds: [],
     });
+    setShowCreatePassword(false);
+    setShowCreateConfirmPassword(false);
     setError(null);
     setCreateModalOpen(true);
   };
@@ -92,9 +105,12 @@ export const AdminUsersPage: React.FC = () => {
       fullName: u.fullName,
       email: u.email,
       password: '',
+      confirmPassword: '',
       role: isUserAdmin(u.role) ? 0 : 1,
       companyIds: u.companies.map((c) => c.id),
     });
+    setShowEditPassword(false);
+    setShowEditConfirmPassword(false);
     setError(null);
     setEditModalOpen(true);
   };
@@ -115,6 +131,16 @@ export const AdminUsersPage: React.FC = () => {
     e.preventDefault();
     if (!formData.fullName.trim() || !formData.email.trim() || !formData.password) {
       setError('Por favor complete todos los campos requeridos.');
+      return;
+    }
+
+    if (formData.password.length < 6) {
+      setError('La contraseña debe tener al menos 6 caracteres.');
+      return;
+    }
+
+    if (formData.password !== formData.confirmPassword) {
+      setError('Las contraseñas no coinciden. Por favor verifique la confirmación.');
       return;
     }
 
@@ -144,6 +170,17 @@ export const AdminUsersPage: React.FC = () => {
     e.preventDefault();
     if (!selectedUser || !formData.fullName.trim() || !formData.email.trim()) {
       return;
+    }
+
+    if (formData.password.trim()) {
+      if (formData.password.length < 6) {
+        setError('La nueva contraseña debe tener al menos 6 caracteres.');
+        return;
+      }
+      if (formData.password !== formData.confirmPassword) {
+        setError('Las nuevas contraseñas no coinciden. Por favor verifique la confirmación.');
+        return;
+      }
     }
 
     setActionLoading(true);
@@ -449,34 +486,105 @@ export const AdminUsersPage: React.FC = () => {
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px' }}>
             <div className="form-group">
               <label className="form-label" htmlFor="user-password">
-                Contraseña Inicial (mín. 6 caracteres) *
+                Contraseña Inicial (mín. 6 car.) *
               </label>
-              <input
-                id="user-password"
-                type="password"
-                required
-                minLength={6}
-                className="form-control"
-                placeholder="••••••••"
-                value={formData.password}
-                onChange={(e) => setFormData({ ...formData, password: e.target.value })}
-              />
+              <div className="input-group">
+                <span className="input-icon">
+                  <Lock size={16} />
+                </span>
+                <input
+                  id="user-password"
+                  type={showCreatePassword ? 'text' : 'password'}
+                  required
+                  minLength={6}
+                  className="form-control"
+                  placeholder="••••••••"
+                  value={formData.password}
+                  onChange={(e) => setFormData({ ...formData, password: e.target.value })}
+                />
+                <button
+                  type="button"
+                  className="input-action-btn"
+                  onClick={() => setShowCreatePassword(!showCreatePassword)}
+                  tabIndex={-1}
+                  aria-label={showCreatePassword ? 'Ocultar contraseña' : 'Mostrar contraseña'}
+                  title={showCreatePassword ? 'Ocultar contraseña' : 'Mostrar contraseña'}
+                >
+                  {showCreatePassword ? <EyeOff size={16} /> : <Eye size={16} />}
+                </button>
+              </div>
             </div>
 
             <div className="form-group">
-              <label className="form-label" htmlFor="user-role">
-                Rol en el Sistema *
+              <label className="form-label" htmlFor="user-confirm-password">
+                Confirmar Contraseña *
               </label>
-              <select
-                id="user-role"
-                className="form-select"
-                value={formData.role}
-                onChange={(e) => setFormData({ ...formData, role: Number(e.target.value) })}
-              >
-                <option value={1}>Usuario Normal (Operador)</option>
-                <option value={0}>Administrador</option>
-              </select>
+              <div className="input-group">
+                <span className="input-icon">
+                  <Lock size={16} />
+                </span>
+                <input
+                  id="user-confirm-password"
+                  type={showCreateConfirmPassword ? 'text' : 'password'}
+                  required
+                  minLength={6}
+                  className="form-control"
+                  placeholder="••••••••"
+                  value={formData.confirmPassword}
+                  onChange={(e) =>
+                    setFormData({ ...formData, confirmPassword: e.target.value })
+                  }
+                />
+                <button
+                  type="button"
+                  className="input-action-btn"
+                  onClick={() => setShowCreateConfirmPassword(!showCreateConfirmPassword)}
+                  tabIndex={-1}
+                  aria-label={
+                    showCreateConfirmPassword ? 'Ocultar contraseña' : 'Mostrar contraseña'
+                  }
+                  title={
+                    showCreateConfirmPassword ? 'Ocultar contraseña' : 'Mostrar contraseña'
+                  }
+                >
+                  {showCreateConfirmPassword ? <EyeOff size={16} /> : <Eye size={16} />}
+                </button>
+              </div>
+              {formData.confirmPassword && (
+                <div
+                  className={`password-match-indicator ${
+                    formData.password === formData.confirmPassword ? 'match' : 'mismatch'
+                  }`}
+                >
+                  {formData.password === formData.confirmPassword ? (
+                    <>
+                      <CheckCircle2 size={13} />
+                      <span>Las contraseñas coinciden</span>
+                    </>
+                  ) : (
+                    <>
+                      <AlertCircle size={13} />
+                      <span>Las contraseñas no coinciden</span>
+                    </>
+                  )}
+                </div>
+              )}
             </div>
+          </div>
+
+          <div className="form-group" style={{ marginTop: '8px' }}>
+            <label className="form-label" htmlFor="user-role">
+              Rol en el Sistema *
+            </label>
+            <select
+              id="user-role"
+              className="form-select"
+              value={formData.role}
+              onChange={(e) => setFormData({ ...formData, role: Number(e.target.value) })}
+            >
+              <option value={1}>Usuario Normal (Operador)</option>
+              <option value={0}>Administrador</option>
+            </select>
           </div>
 
           {formData.role === 1 && (
@@ -588,30 +696,101 @@ export const AdminUsersPage: React.FC = () => {
               <label className="form-label" htmlFor="edit-user-password">
                 Cambiar Contraseña (opcional)
               </label>
-              <input
-                id="edit-user-password"
-                type="password"
-                className="form-control"
-                placeholder="Dejar en blanco para conservar"
-                value={formData.password}
-                onChange={(e) => setFormData({ ...formData, password: e.target.value })}
-              />
+              <div className="input-group">
+                <span className="input-icon">
+                  <Lock size={16} />
+                </span>
+                <input
+                  id="edit-user-password"
+                  type={showEditPassword ? 'text' : 'password'}
+                  className="form-control"
+                  placeholder="Dejar en blanco para conservar"
+                  value={formData.password}
+                  onChange={(e) => setFormData({ ...formData, password: e.target.value })}
+                />
+                <button
+                  type="button"
+                  className="input-action-btn"
+                  onClick={() => setShowEditPassword(!showEditPassword)}
+                  tabIndex={-1}
+                  aria-label={showEditPassword ? 'Ocultar contraseña' : 'Mostrar contraseña'}
+                  title={showEditPassword ? 'Ocultar contraseña' : 'Mostrar contraseña'}
+                >
+                  {showEditPassword ? <EyeOff size={16} /> : <Eye size={16} />}
+                </button>
+              </div>
             </div>
 
             <div className="form-group">
-              <label className="form-label" htmlFor="edit-user-role">
-                Rol en el Sistema *
+              <label className="form-label" htmlFor="edit-user-confirm-password">
+                Confirmar Nueva Contraseña
               </label>
-              <select
-                id="edit-user-role"
-                className="form-select"
-                value={formData.role}
-                onChange={(e) => setFormData({ ...formData, role: Number(e.target.value) })}
-              >
-                <option value={1}>Usuario Normal (Operador)</option>
-                <option value={0}>Administrador</option>
-              </select>
+              <div className="input-group">
+                <span className="input-icon">
+                  <Lock size={16} />
+                </span>
+                <input
+                  id="edit-user-confirm-password"
+                  type={showEditConfirmPassword ? 'text' : 'password'}
+                  disabled={!formData.password}
+                  className="form-control"
+                  placeholder="Repetir nueva contraseña"
+                  value={formData.confirmPassword}
+                  onChange={(e) =>
+                    setFormData({ ...formData, confirmPassword: e.target.value })
+                  }
+                />
+                <button
+                  type="button"
+                  className="input-action-btn"
+                  onClick={() => setShowEditConfirmPassword(!showEditConfirmPassword)}
+                  tabIndex={-1}
+                  disabled={!formData.password}
+                  aria-label={
+                    showEditConfirmPassword ? 'Ocultar contraseña' : 'Mostrar contraseña'
+                  }
+                  title={
+                    showEditConfirmPassword ? 'Ocultar contraseña' : 'Mostrar contraseña'
+                  }
+                >
+                  {showEditConfirmPassword ? <EyeOff size={16} /> : <Eye size={16} />}
+                </button>
+              </div>
+              {formData.password && formData.confirmPassword && (
+                <div
+                  className={`password-match-indicator ${
+                    formData.password === formData.confirmPassword ? 'match' : 'mismatch'
+                  }`}
+                >
+                  {formData.password === formData.confirmPassword ? (
+                    <>
+                      <CheckCircle2 size={13} />
+                      <span>Las contraseñas coinciden</span>
+                    </>
+                  ) : (
+                    <>
+                      <AlertCircle size={13} />
+                      <span>Las contraseñas no coinciden</span>
+                    </>
+                  )}
+                </div>
+              )}
             </div>
+          </div>
+
+          <div className="form-group" style={{ marginTop: '8px' }}>
+            <label className="form-label" htmlFor="edit-user-role">
+              Rol en el Sistema *
+            </label>
+            <select
+              id="edit-user-role"
+              className="form-select"
+              value={formData.role}
+              onChange={(e) => setFormData({ ...formData, role: Number(e.target.value) })}
+            >
+              <option value={1}>Usuario Normal (Operador)</option>
+              <option value={0}>Administrador</option>
+            </select>
           </div>
 
           {formData.role === 1 && (
