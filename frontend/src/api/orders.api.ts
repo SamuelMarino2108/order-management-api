@@ -30,6 +30,10 @@ export const ordersApi = {
     return response.data;
   },
 
+  getAll: async (params?: OrderFilterParams): Promise<PaginatedResult<OrderResponseDto>> => {
+    return ordersApi.getOrders(params);
+  },
+
   getById: async (id: number): Promise<OrderResponseDto> => {
     const response = await apiClient.get<OrderResponseDto>(`/order/${id}`);
     return response.data;

@@ -12,6 +12,12 @@ import { AdminCompaniesPage } from './pages/admin/AdminCompaniesPage';
 import { AdminUsersPage } from './pages/admin/AdminUsersPage';
 import { AdminProductsPage } from './pages/admin/AdminProductsPage';
 
+// Operator / Normal User pages
+import { OrdersListPage } from './pages/orders/OrdersListPage';
+import { OrderCreatePage } from './pages/orders/OrderCreatePage';
+import { OrderEditPage } from './pages/orders/OrderEditPage';
+import { ProductsCatalogPage } from './pages/products/ProductsCatalogPage';
+
 // Root redirector based on authenticated user's role
 const RootRedirect: React.FC = () => {
   const { isAuthenticated, isAdmin } = useAuth();
@@ -87,11 +93,11 @@ export const App: React.FC = () => {
               }
             />
 
-            {/* Normal User Routes (Will be hooked in Feature 5) */}
-            <Route path="orders" element={<div className="card card-body">Cargando Mis Pedidos...</div>} />
-            <Route path="orders/new" element={<div className="card card-body">Cargando Crear Pedido...</div>} />
-            <Route path="orders/:id/edit" element={<div className="card card-body">Cargando Editar Pedido...</div>} />
-            <Route path="products" element={<div className="card card-body">Cargando Catálogo...</div>} />
+            {/* Operator / Normal User Routes */}
+            <Route path="orders" element={<OrdersListPage />} />
+            <Route path="orders/new" element={<OrderCreatePage />} />
+            <Route path="orders/:id/edit" element={<OrderEditPage />} />
+            <Route path="products" element={<ProductsCatalogPage />} />
           </Route>
 
           {/* Catch all */}
