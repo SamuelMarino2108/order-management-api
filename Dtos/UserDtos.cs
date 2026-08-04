@@ -60,4 +60,12 @@ public class CompanyResponseDto
     public int Id { get; set; }
     public string Name { get; set; } = string.Empty;
     public bool IsActive { get; set; }
+    public DateTime? CreatedAt { get; set; }
+}
+
+public class CompanyCreateDto
+{
+    [Required]
+    [MaxLength(255)]
+    public string Name { get; set; } = string.Empty;
 }
