@@ -5,6 +5,13 @@ import { LoginPage } from './pages/auth/LoginPage';
 import { DashboardLayout } from './layouts/DashboardLayout';
 import { ProtectedRoute } from './routes/ProtectedRoute';
 
+// Admin pages
+import { AdminDashboardPage } from './pages/admin/AdminDashboardPage';
+import { AdminOrdersPage } from './pages/admin/AdminOrdersPage';
+import { AdminCompaniesPage } from './pages/admin/AdminCompaniesPage';
+import { AdminUsersPage } from './pages/admin/AdminUsersPage';
+import { AdminProductsPage } from './pages/admin/AdminProductsPage';
+
 // Root redirector based on authenticated user's role
 const RootRedirect: React.FC = () => {
   const { isAuthenticated, isAdmin } = useAuth();
@@ -30,15 +37,57 @@ export const App: React.FC = () => {
           >
             <Route index element={<RootRedirect />} />
 
-            {/* Admin Routes will be plugged in here */}
-            <Route path="admin" element={<ProtectedRoute requireAdmin><RootRedirect /></ProtectedRoute>} />
-            <Route path="admin/dashboard" element={<ProtectedRoute requireAdmin><div className="card card-body">Cargando Dashboard...</div></ProtectedRoute>} />
-            <Route path="admin/orders" element={<ProtectedRoute requireAdmin><div className="card card-body">Cargando Gestión de Pedidos...</div></ProtectedRoute>} />
-            <Route path="admin/companies" element={<ProtectedRoute requireAdmin><div className="card card-body">Cargando Empresas...</div></ProtectedRoute>} />
-            <Route path="admin/users" element={<ProtectedRoute requireAdmin><div className="card card-body">Cargando Usuarios...</div></ProtectedRoute>} />
-            <Route path="admin/products" element={<ProtectedRoute requireAdmin><div className="card card-body">Cargando Catálogo...</div></ProtectedRoute>} />
+            {/* Admin Routes */}
+            <Route
+              path="admin"
+              element={
+                <ProtectedRoute requireAdmin>
+                  <RootRedirect />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="admin/dashboard"
+              element={
+                <ProtectedRoute requireAdmin>
+                  <AdminDashboardPage />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="admin/orders"
+              element={
+                <ProtectedRoute requireAdmin>
+                  <AdminOrdersPage />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="admin/companies"
+              element={
+                <ProtectedRoute requireAdmin>
+                  <AdminCompaniesPage />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="admin/users"
+              element={
+                <ProtectedRoute requireAdmin>
+                  <AdminUsersPage />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="admin/products"
+              element={
+                <ProtectedRoute requireAdmin>
+                  <AdminProductsPage />
+                </ProtectedRoute>
+              }
+            />
 
-            {/* Normal User Routes will be plugged in here */}
+            {/* Normal User Routes (Will be hooked in Feature 5) */}
             <Route path="orders" element={<div className="card card-body">Cargando Mis Pedidos...</div>} />
             <Route path="orders/new" element={<div className="card card-body">Cargando Crear Pedido...</div>} />
             <Route path="orders/:id/edit" element={<div className="card card-body">Cargando Editar Pedido...</div>} />
