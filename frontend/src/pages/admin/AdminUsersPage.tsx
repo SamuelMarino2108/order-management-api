@@ -634,25 +634,36 @@ export const AdminUsersPage: React.FC = () => {
                   gap: '8px',
                 }}
               >
-                {companies.map((c) => (
-                  <label
-                    key={c.id}
-                    style={{
-                      display: 'flex',
-                      alignItems: 'center',
-                      gap: '8px',
-                      cursor: 'pointer',
-                      fontSize: '13px',
-                    }}
+                {companies.filter((c) => c.isActive).length === 0 ? (
+                  <p
+                    className="text-secondary text-sm"
+                    style={{ gridColumn: 'span 2', margin: '4px 0' }}
                   >
-                    <input
-                      type="checkbox"
-                      checked={formData.companyIds.includes(c.id)}
-                      onChange={() => toggleCompanySelection(c.id)}
-                    />
-                    <span>{c.name}</span>
-                  </label>
-                ))}
+                    No hay empresas activas disponibles para asignar.
+                  </p>
+                ) : (
+                  companies
+                    .filter((c) => c.isActive)
+                    .map((c) => (
+                      <label
+                        key={c.id}
+                        style={{
+                          display: 'flex',
+                          alignItems: 'center',
+                          gap: '8px',
+                          cursor: 'pointer',
+                          fontSize: '13px',
+                        }}
+                      >
+                        <input
+                          type="checkbox"
+                          checked={formData.companyIds.includes(c.id)}
+                          onChange={() => toggleCompanySelection(c.id)}
+                        />
+                        <span>{c.name}</span>
+                      </label>
+                    ))
+                )}
               </div>
             </div>
           )}
@@ -849,25 +860,54 @@ export const AdminUsersPage: React.FC = () => {
                   gap: '8px',
                 }}
               >
-                {companies.map((c) => (
-                  <label
-                    key={c.id}
-                    style={{
-                      display: 'flex',
-                      alignItems: 'center',
-                      gap: '8px',
-                      cursor: 'pointer',
-                      fontSize: '13px',
-                    }}
+                {companies.filter((c) => c.isActive || formData.companyIds.includes(c.id))
+                  .length === 0 ? (
+                  <p
+                    className="text-secondary text-sm"
+                    style={{ gridColumn: 'span 2', margin: '4px 0' }}
                   >
-                    <input
-                      type="checkbox"
-                      checked={formData.companyIds.includes(c.id)}
-                      onChange={() => toggleCompanySelection(c.id)}
-                    />
-                    <span>{c.name}</span>
-                  </label>
-                ))}
+                    No hay empresas activas disponibles.
+                  </p>
+                ) : (
+                  companies
+                    .filter((c) => c.isActive || formData.companyIds.includes(c.id))
+                    .map((c) => (
+                      <label
+                        key={c.id}
+                        style={{
+                          display: 'flex',
+                          alignItems: 'center',
+                          gap: '8px',
+                          cursor: 'pointer',
+                          fontSize: '13px',
+                        }}
+                      >
+                        <input
+                          type="checkbox"
+                          checked={formData.companyIds.includes(c.id)}
+                          onChange={() => toggleCompanySelection(c.id)}
+                        />
+                        <span>
+                          {c.name}
+                          {!c.isActive && (
+                            <span
+                              style={{
+                                marginLeft: '6px',
+                                fontSize: '11px',
+                                color: 'var(--danger-600)',
+                                backgroundColor: 'var(--danger-50)',
+                                padding: '1px 6px',
+                                borderRadius: '4px',
+                                fontWeight: 500,
+                              }}
+                            >
+                              Inactiva
+                            </span>
+                          )}
+                        </span>
+                      </label>
+                    ))
+                )}
               </div>
             </div>
           )}
