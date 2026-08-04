@@ -228,20 +228,20 @@ public class UserService : IUserService
             throw new InvalidOperationException("Un administrador no puede eliminar a otro administrador.");
         }
 
-        if (user.Role == UserRole.Admin && user.Id == currentUserId)
-        {
-            if (string.IsNullOrWhiteSpace(confirmPassword) || !_passwordHasher.VerifyPassword(confirmPassword, currentUser.PasswordHash))
-            {
-                throw new InvalidOperationException("La autoeliminación requiere confirmación con contraseña válida.");
-            }
-        }
-
         if (user.Role == UserRole.Admin)
         {
             var adminCount = await _context.Users.CountAsync(u => u.Role == UserRole.Admin && u.IsActive && u.Id != id);
             if (adminCount == 0)
             {
                 throw new InvalidOperationException("No se puede eliminar al último administrador del sistema.");
+            }
+        }
+
+        if (user.Role == UserRole.Admin && user.Id == currentUserId)
+        {
+            if (string.IsNullOrWhiteSpace(confirmPassword) || !_passwordHasher.VerifyPassword(confirmPassword, currentUser.PasswordHash))
+            {
+                throw new InvalidOperationException("La autoeliminación requiere confirmación con contraseña válida.");
             }
         }
 
