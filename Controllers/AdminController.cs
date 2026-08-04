@@ -139,7 +139,7 @@ public class AdminController : BaseApiController
     [HttpGet("orders/{id}/export")]
     public async Task<IActionResult> ExportSingle(int id, [FromQuery] bool confirmExportOpen = false)
     {
-        var order = await _orderService.GetOrderByIdAsync(id, null, "admin");
+        var order = await _orderService.GetOrderByIdAsync(id, CurrentUserId, CurrentUserRole);
         if (order == null)
         {
             return NotFound(new { message = $"No se encontró el pedido #{id}." });
