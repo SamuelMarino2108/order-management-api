@@ -57,11 +57,12 @@ public class AuthService : IAuthService
 
         if (!user.IsActive)
         {
+            var adminContact = _configuration.GetValue<string>("AdminContactInfo") ?? "el administrador del sistema";
             return new LoginResult
             {
                 Success = false,
                 IsInactive = true,
-                ErrorMessage = "Cuenta inactiva"
+                ErrorMessage = $"Cuenta inactiva. Por favor contacte al administrador: {adminContact}"
             };
         }
 
