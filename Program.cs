@@ -15,9 +15,7 @@ builder.Services.AddControllers();
 
 // Configure Npgsql Data Source with Enum Mapping
 var connectionString = builder.Configuration.GetConnectionString("DefaultConnection");
-var dataSourceBuilder = new NpgsqlDataSourceBuilder(connectionString);
-dataSourceBuilder.MapEnum<UserRole>("user_role");
-var dataSource = dataSourceBuilder.Build();
+var dataSource = NpgsqlDataSource.Create(connectionString!);
 
 builder.Services.AddDbContext<ApplicationDbContext>(options =>
     options.UseNpgsql(dataSource));
