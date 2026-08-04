@@ -153,12 +153,24 @@ export const AdminOrdersPage: React.FC = () => {
       setExportWarningModalOpen(false);
       setOrderToExport(null);
     } catch (err: unknown) {
-      if (axios.isAxiosError(err) && err.response?.status === 400) {
-        setOrderToExport(order);
-        setExportWarningModalOpen(true);
-      } else {
-        setError(getErrorMessage(err, 'Error al exportar el pedido a Excel.'));
+      if (axios.isAxiosError(err)) {
+        if (err.response?.status === 400) {
+          setOrderToExport(order);
+          setExportWarningModalOpen(true);
+          return;
+        }
+        if (err.response?.data instanceof Blob) {
+          try {
+            const text = await err.response.data.text();
+            const json = JSON.parse(text);
+            setError(json.message || 'Error al exportar el pedido a Excel.');
+            return;
+          } catch {
+            // fallback
+          }
+        }
       }
+      setError(getErrorMessage(err, 'Error al exportar el pedido a Excel.'));
     } finally {
       setExportingId(null);
     }

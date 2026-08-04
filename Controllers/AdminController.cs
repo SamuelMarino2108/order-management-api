@@ -134,6 +134,36 @@ public class AdminController : BaseApiController
     }
 
     /// <summary>
+    /// Exporta una orden específica a Excel (panel Admin).
+    /// </summary>
+    [HttpGet("orders/{id}/export")]
+    public async Task<IActionResult> ExportSingle(int id, [FromQuery] bool confirmExportOpen = false)
+    {
+        var order = await _orderService.GetOrderByIdAsync(id, null, "admin");
+        if (order == null)
+        {
+            return NotFound(new { message = $"No se encontró el pedido #{id}." });
+        }
+
+        if (!order.IsClosed && !confirmExportOpen)
+        {
+            return BadRequest(new
+            {
+                message = $"El pedido #{id} aún está abierto. ¿Está seguro que desea exportarlo?",
+                requiresConfirmation = true
+            });
+        }
+
+        var fileContents = _excelService.ExportSingleOrderToExcel(order);
+        var safeCompanyName = string.Concat(order.CompanyName.Split(Path.GetInvalidFileNameChars())).Replace(" ", "_");
+        return File(
+            fileContents,
+            "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+            $"pedido_{order.Id}_{safeCompanyName}_{order.CreatedAt:yyyyMMdd}.xlsx"
+        );
+    }
+
+    /// <summary>
     /// Exporta a Excel las órdenes (panel Admin - Resumen o Órdenes).
     /// Si hay órdenes abiertas y no se confirma, devuelve 400 con requiresConfirmation=true.
     /// </summary>

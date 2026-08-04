@@ -39,7 +39,7 @@ export const adminApi = {
   },
 
   exportSingleOrder: async (id: number, confirmExportOpen = false): Promise<Blob> => {
-    const response = await apiClient.get(`/order/${id}/export`, {
+    const response = await apiClient.get(`/admin/orders/${id}/export`, {
       params: confirmExportOpen ? { confirmExportOpen: true } : undefined,
       responseType: 'blob',
     });
