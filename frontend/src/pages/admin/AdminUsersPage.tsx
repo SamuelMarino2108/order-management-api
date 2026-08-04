@@ -35,6 +35,8 @@ export const AdminUsersPage: React.FC = () => {
   const [loading, setLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState('');
   const [error, setError] = useState<string | null>(null);
+  const [modalError, setModalError] = useState<string | null>(null);
+  const [deleteModalError, setDeleteModalError] = useState<string | null>(null);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
 
   // Modals
@@ -96,6 +98,7 @@ export const AdminUsersPage: React.FC = () => {
     setShowCreatePassword(false);
     setShowCreateConfirmPassword(false);
     setError(null);
+    setModalError(null);
     setCreateModalOpen(true);
   };
 
@@ -112,6 +115,7 @@ export const AdminUsersPage: React.FC = () => {
     setShowEditPassword(false);
     setShowEditConfirmPassword(false);
     setError(null);
+    setModalError(null);
     setEditModalOpen(true);
   };
 
@@ -130,22 +134,22 @@ export const AdminUsersPage: React.FC = () => {
   const handleCreateUser = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!formData.fullName.trim() || !formData.email.trim() || !formData.password) {
-      setError('Por favor complete todos los campos requeridos.');
+      setModalError('Por favor complete todos los campos requeridos.');
       return;
     }
 
     if (formData.password.length < 6) {
-      setError('La contraseña debe tener al menos 6 caracteres.');
+      setModalError('La contraseña debe tener al menos 6 caracteres.');
       return;
     }
 
     if (formData.password !== formData.confirmPassword) {
-      setError('Las contraseñas no coinciden. Por favor verifique la confirmación.');
+      setModalError('Las contraseñas no coinciden. Por favor verifique la confirmación.');
       return;
     }
 
     setActionLoading(true);
-    setError(null);
+    setModalError(null);
     try {
       const dto: UserCreateDto = {
         fullName: formData.fullName.trim(),
@@ -156,11 +160,12 @@ export const AdminUsersPage: React.FC = () => {
       };
       await usersApi.create(dto);
       setCreateModalOpen(false);
+      setModalError(null);
       setSuccessMessage('Usuario creado exitosamente.');
       loadData();
       setTimeout(() => setSuccessMessage(null), 3000);
     } catch (err) {
-      setError(getErrorMessage(err, 'Error al crear el usuario.'));
+      setModalError(getErrorMessage(err, 'Error al crear el usuario.'));
     } finally {
       setActionLoading(false);
     }
@@ -169,22 +174,23 @@ export const AdminUsersPage: React.FC = () => {
   const handleEditUser = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!selectedUser || !formData.fullName.trim() || !formData.email.trim()) {
+      setModalError('Por favor complete todos los campos requeridos.');
       return;
     }
 
     if (formData.password.trim()) {
       if (formData.password.length < 6) {
-        setError('La nueva contraseña debe tener al menos 6 caracteres.');
+        setModalError('La nueva contraseña debe tener al menos 6 caracteres.');
         return;
       }
       if (formData.password !== formData.confirmPassword) {
-        setError('Las nuevas contraseñas no coinciden. Por favor verifique la confirmación.');
+        setModalError('Las nuevas contraseñas no coinciden. Por favor verifique la confirmación.');
         return;
       }
     }
 
     setActionLoading(true);
-    setError(null);
+    setModalError(null);
     try {
       const dto: UserUpdateDto = {
         fullName: formData.fullName.trim(),
@@ -195,11 +201,12 @@ export const AdminUsersPage: React.FC = () => {
       };
       await usersApi.update(selectedUser.id, dto);
       setEditModalOpen(false);
+      setModalError(null);
       setSuccessMessage('Usuario actualizado exitosamente.');
       loadData();
       setTimeout(() => setSuccessMessage(null), 3000);
     } catch (err) {
-      setError(getErrorMessage(err, 'Error al actualizar el usuario.'));
+      setModalError(getErrorMessage(err, 'Error al actualizar el usuario.'));
     } finally {
       setActionLoading(false);
     }
@@ -228,23 +235,30 @@ export const AdminUsersPage: React.FC = () => {
     if (!selectedUser) return;
     setActionLoading(true);
     setError(null);
+    setDeleteModalError(null);
     try {
       await usersApi.delete(selectedUser.id, confirmPassword);
       setDeleteModalOpen(false);
       setDeleteRequiresPassword(false);
+      setDeleteModalError(null);
       setSuccessMessage('Usuario eliminado correctamente.');
       loadData();
       setTimeout(() => setSuccessMessage(null), 3000);
     } catch (err) {
       if (axios.isAxiosError(err) && err.response?.data?.requiresConfirmation) {
         setDeleteRequiresPassword(true);
-        setError(
+        setDeleteModalError(
           err.response.data.message ||
             'Este usuario tiene pedidos registrados. Requiere su contraseña de Administrador para confirmar la eliminación.'
         );
       } else {
-        setError(getErrorMessage(err, 'Error al eliminar usuario.'));
-        setDeleteModalOpen(false);
+        const errorMsg = getErrorMessage(err, 'Error al eliminar usuario.');
+        if (deleteRequiresPassword) {
+          setDeleteModalError(errorMsg);
+        } else {
+          setError(errorMsg);
+          setDeleteModalOpen(false);
+        }
       }
     } finally {
       setActionLoading(false);
@@ -426,7 +440,10 @@ export const AdminUsersPage: React.FC = () => {
       {/* Create Modal */}
       <Modal
         isOpen={createModalOpen}
-        onClose={() => setCreateModalOpen(false)}
+        onClose={() => {
+          setCreateModalOpen(false);
+          setModalError(null);
+        }}
         title="Crear Nuevo Usuario"
         size="lg"
         footer={
@@ -434,7 +451,10 @@ export const AdminUsersPage: React.FC = () => {
             <button
               type="button"
               className="btn btn-secondary"
-              onClick={() => setCreateModalOpen(false)}
+              onClick={() => {
+                setCreateModalOpen(false);
+                setModalError(null);
+              }}
               disabled={actionLoading}
             >
               Cancelar
@@ -450,6 +470,12 @@ export const AdminUsersPage: React.FC = () => {
           </>
         }
       >
+        {modalError && (
+          <div className="alert-box alert-error" style={{ marginBottom: '16px' }}>
+            <AlertCircle size={18} className="alert-icon" />
+            <div className="alert-text">{modalError}</div>
+          </div>
+        )}
         <form id="create-user-form" onSubmit={handleCreateUser}>
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px' }}>
             <div className="form-group">
@@ -636,7 +662,10 @@ export const AdminUsersPage: React.FC = () => {
       {/* Edit Modal */}
       <Modal
         isOpen={editModalOpen}
-        onClose={() => setEditModalOpen(false)}
+        onClose={() => {
+          setEditModalOpen(false);
+          setModalError(null);
+        }}
         title={`Editar Usuario #${selectedUser?.id}`}
         size="lg"
         footer={
@@ -644,7 +673,10 @@ export const AdminUsersPage: React.FC = () => {
             <button
               type="button"
               className="btn btn-secondary"
-              onClick={() => setEditModalOpen(false)}
+              onClick={() => {
+                setEditModalOpen(false);
+                setModalError(null);
+              }}
               disabled={actionLoading}
             >
               Cancelar
@@ -660,6 +692,12 @@ export const AdminUsersPage: React.FC = () => {
           </>
         }
       >
+        {modalError && (
+          <div className="alert-box alert-error" style={{ marginBottom: '16px' }}>
+            <AlertCircle size={18} className="alert-icon" />
+            <div className="alert-text">{modalError}</div>
+          </div>
+        )}
         <form id="edit-user-form" onSubmit={handleEditUser}>
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px' }}>
             <div className="form-group">
@@ -856,6 +894,7 @@ export const AdminUsersPage: React.FC = () => {
         onClose={() => {
           setDeleteModalOpen(false);
           setDeleteRequiresPassword(false);
+          setDeleteModalError(null);
         }}
         onConfirm={handleDeleteUser}
         title="Eliminar Usuario"
@@ -863,6 +902,7 @@ export const AdminUsersPage: React.FC = () => {
         confirmText="Eliminar Usuario"
         isDanger
         requirePassword={deleteRequiresPassword}
+        error={deleteModalError}
         isLoading={actionLoading}
       />
     </div>
