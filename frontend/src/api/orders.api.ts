@@ -54,6 +54,14 @@ export const ordersApi = {
     return response.data;
   },
 
+  exportSingle: async (id: number, confirmExportOpen = false): Promise<Blob> => {
+    const response = await apiClient.get(`/order/${id}/export`, {
+      params: confirmExportOpen ? { confirmExportOpen: true } : undefined,
+      responseType: 'blob',
+    });
+    return response.data as Blob;
+  },
+
   exportExcel: async (
     params?: Omit<OrderFilterParams, 'page' | 'pageSize'> & { confirmExportOpen?: boolean }
   ): Promise<Blob> => {

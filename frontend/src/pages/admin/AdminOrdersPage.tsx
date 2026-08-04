@@ -53,9 +53,10 @@ export const AdminOrdersPage: React.FC = () => {
   const [exportWarningModalOpen, setExportWarningModalOpen] = useState(false);
 
   const [selectedOrder, setSelectedOrder] = useState<OrderResponseDto | null>(null);
+  const [orderToExport, setOrderToExport] = useState<OrderResponseDto | null>(null);
   const [orderHistory, setOrderHistory] = useState<OrderHistoryDto[]>([]);
   const [loadingHistory, setLoadingHistory] = useState(false);
-  const [exporting, setExporting] = useState(false);
+  const [exportingId, setExportingId] = useState<number | null>(null);
 
   const loadCompanies = async () => {
     try {
@@ -126,39 +127,40 @@ export const AdminOrdersPage: React.FC = () => {
     }
   };
 
-  const triggerExport = async (confirmOpen = false) => {
-    setExporting(true);
+  const handleExportSingleOrder = async (order: OrderResponseDto, confirmOpen = false) => {
+    if (!order.isClosed && !confirmOpen) {
+      setOrderToExport(order);
+      setExportWarningModalOpen(true);
+      return;
+    }
+
+    setExportingId(order.id);
     setError(null);
     try {
-      const blob = await adminApi.exportExcel({
-        companyId,
-        isClosed,
-        searchId: searchId.trim() || undefined,
-        confirmExportOpen: confirmOpen,
-      });
-
-      // Download file in browser
+      const blob = await adminApi.exportSingleOrder(order.id, confirmOpen);
       const url = window.URL.createObjectURL(blob);
       const link = document.createElement('a');
       link.href = url;
+      const safeCompany = order.companyName.replace(/[^a-zA-Z0-9_-]/g, '_');
       link.setAttribute(
         'download',
-        `Reporte_Pedidos_${new Date().toISOString().slice(0, 10)}.xlsx`
+        `Pedido_${order.id}_${safeCompany}_${new Date().toISOString().slice(0, 10)}.xlsx`
       );
       document.body.appendChild(link);
       link.click();
       link.remove();
       window.URL.revokeObjectURL(url);
       setExportWarningModalOpen(false);
+      setOrderToExport(null);
     } catch (err: unknown) {
       if (axios.isAxiosError(err) && err.response?.status === 400) {
-        // Backend returned that there are open orders requiring confirmation
+        setOrderToExport(order);
         setExportWarningModalOpen(true);
       } else {
-        setError(getErrorMessage(err, 'Error al exportar archivo Excel.'));
+        setError(getErrorMessage(err, 'Error al exportar el pedido a Excel.'));
       }
     } finally {
-      setExporting(false);
+      setExportingId(null);
     }
   };
 
@@ -209,17 +211,8 @@ export const AdminOrdersPage: React.FC = () => {
       <div className="page-header">
         <div className="page-title-group">
           <h1>Gestión Global de Pedidos</h1>
-          <p>Supervisión, auditoría y exportación de pedidos de todas las empresas</p>
+          <p>Supervisión, auditoría y exportación individual de pedidos de todas las empresas</p>
         </div>
-        <button
-          type="button"
-          className="btn btn-success"
-          onClick={() => triggerExport(false)}
-          disabled={exporting}
-        >
-          <FileSpreadsheet size={18} />
-          {exporting ? 'Generando Excel...' : 'Exportar a Excel (.xlsx)'}
-        </button>
       </div>
 
       {error && (
@@ -413,7 +406,17 @@ export const AdminOrdersPage: React.FC = () => {
                               title="Ver Detalle de Productos"
                             >
                               <Eye size={14} />
-                              Ver Detalle
+                              Detalle
+                            </button>
+                            <button
+                              type="button"
+                              className="btn btn-secondary btn-sm"
+                              onClick={() => handleExportSingleOrder(order)}
+                              disabled={exportingId === order.id}
+                              title="Exportar este pedido a Excel (.xlsx)"
+                            >
+                              <FileSpreadsheet size={14} className="text-success" />
+                              {exportingId === order.id ? 'Exportando...' : 'Exportar'}
                             </button>
                             <button
                               type="button"
@@ -451,13 +454,26 @@ export const AdminOrdersPage: React.FC = () => {
         title={`Detalle de Pedido #${selectedOrder?.id} - ${selectedOrder?.companyName}`}
         size="lg"
         footer={
-          <button
-            type="button"
-            className="btn btn-secondary"
-            onClick={() => setDetailModalOpen(false)}
-          >
-            Cerrar
-          </button>
+          <div className="flex-items-center gap-2" style={{ justifyContent: 'space-between', width: '100%' }}>
+            <button
+              type="button"
+              className="btn btn-secondary"
+              onClick={() => setDetailModalOpen(false)}
+            >
+              Cerrar
+            </button>
+            {selectedOrder && (
+              <button
+                type="button"
+                className="btn btn-success"
+                onClick={() => handleExportSingleOrder(selectedOrder)}
+                disabled={exportingId === selectedOrder.id}
+              >
+                <FileSpreadsheet size={16} />
+                {exportingId === selectedOrder.id ? 'Exportando...' : 'Exportar a Excel (.xlsx)'}
+              </button>
+            )}
+          </div>
         }
       >
         {selectedOrder && (
@@ -590,28 +606,34 @@ export const AdminOrdersPage: React.FC = () => {
         )}
       </Modal>
 
-      {/* Warning Modal when Exporting includes Open Orders */}
+      {/* Warning Modal when Exporting an Open Order */}
       <Modal
         isOpen={exportWarningModalOpen}
-        onClose={() => setExportWarningModalOpen(false)}
+        onClose={() => {
+          setExportWarningModalOpen(false);
+          setOrderToExport(null);
+        }}
         title="Confirmación de Exportación"
         footer={
           <>
             <button
               type="button"
               className="btn btn-secondary"
-              onClick={() => setExportWarningModalOpen(false)}
-              disabled={exporting}
+              onClick={() => {
+                setExportWarningModalOpen(false);
+                setOrderToExport(null);
+              }}
+              disabled={exportingId !== null}
             >
               Cancelar
             </button>
             <button
               type="button"
               className="btn btn-primary"
-              onClick={() => triggerExport(true)}
-              disabled={exporting}
+              onClick={() => orderToExport && handleExportSingleOrder(orderToExport, true)}
+              disabled={exportingId !== null}
             >
-              {exporting ? 'Exportando...' : 'Exportar de Todos Modos'}
+              {exportingId !== null ? 'Exportando...' : 'Exportar de Todos Modos'}
             </button>
           </>
         }
@@ -628,10 +650,9 @@ export const AdminOrdersPage: React.FC = () => {
             <AlertTriangle size={28} />
           </div>
           <div>
-            <h4 className="font-bold text-base">Atención: Hay pedidos abiertos</h4>
+            <h4 className="font-bold text-base">Atención: Pedido Abierto</h4>
             <p className="text-sm text-secondary" style={{ marginTop: '4px' }}>
-              La consulta incluye uno o más pedidos con menos de 5 días de creados que aún están
-              abiertos para modificación. ¿Desea continuar con la exportación a Excel?
+              El pedido #{orderToExport?.id} de la empresa &quot;{orderToExport?.companyName}&quot; aún está dentro del período de 5 días y sigue abierto para modificaciones. ¿Desea exportarlo a Excel de todos modos?
             </p>
           </div>
         </div>

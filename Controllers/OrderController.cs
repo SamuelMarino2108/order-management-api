@@ -125,6 +125,40 @@ public class OrderController : BaseApiController
         }
     }
 
+    [HttpGet("{id}/export")]
+    public async Task<IActionResult> ExportSingle(int id, [FromQuery] bool confirmExportOpen = false)
+    {
+        try
+        {
+            var order = await _orderService.GetOrderByIdAsync(id, CurrentUserId, CurrentUserRole);
+            if (order == null)
+            {
+                return NotFound(new { message = $"No se encontró el pedido #{id}." });
+            }
+
+            if (!order.IsClosed && !confirmExportOpen)
+            {
+                return BadRequest(new
+                {
+                    message = $"El pedido #{id} aún está abierto. ¿Está seguro que desea exportarlo?",
+                    requiresConfirmation = true
+                });
+            }
+
+            var fileContents = _excelService.ExportSingleOrderToExcel(order);
+            var safeCompanyName = string.Concat(order.CompanyName.Split(Path.GetInvalidFileNameChars())).Replace(" ", "_");
+            return File(
+                fileContents,
+                "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                $"pedido_{order.Id}_{safeCompanyName}_{order.CreatedAt:yyyyMMdd}.xlsx"
+            );
+        }
+        catch (UnauthorizedAccessException)
+        {
+            return Forbid();
+        }
+    }
+
     [HttpGet("export")]
     public async Task<IActionResult> Export(
         [FromQuery] int? companyId,
