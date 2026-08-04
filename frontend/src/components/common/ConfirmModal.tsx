@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { Modal } from './Modal';
-import { AlertTriangle, Lock, Eye, EyeOff } from 'lucide-react';
+import { AlertTriangle, AlertCircle, Lock, Eye, EyeOff } from 'lucide-react';
 
 interface ConfirmModalProps {
   isOpen: boolean;
@@ -13,6 +13,7 @@ interface ConfirmModalProps {
   isDanger?: boolean;
   requirePassword?: boolean;
   isLoading?: boolean;
+  error?: string | null;
 }
 
 export const ConfirmModal: React.FC<ConfirmModalProps> = ({
@@ -26,6 +27,7 @@ export const ConfirmModal: React.FC<ConfirmModalProps> = ({
   isDanger = false,
   requirePassword = false,
   isLoading = false,
+  error = null,
 }) => {
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
@@ -68,6 +70,13 @@ export const ConfirmModal: React.FC<ConfirmModalProps> = ({
         </>
       }
     >
+      {error && (
+        <div className="alert-box alert-error" style={{ marginBottom: '16px' }}>
+          <AlertCircle size={18} className="alert-icon" />
+          <div className="alert-text">{error}</div>
+        </div>
+      )}
+
       <div className="flex-items-center gap-3" style={{ marginBottom: '16px' }}>
         {isDanger && (
           <div
