@@ -71,9 +71,7 @@ export const ProductSelector: React.FC<ProductSelectorProps> = ({
       const matchesSearch =
         !term ||
         p.code.toLowerCase().includes(term) ||
-        p.name.toLowerCase().includes(term) ||
-        p.type.toLowerCase().includes(term) ||
-        p.unit.toLowerCase().includes(term);
+        p.name.toLowerCase().includes(term);
       return matchesCategory && matchesSearch;
     });
   }, [products, searchTerm, selectedCategory]);
@@ -129,9 +127,7 @@ export const ProductSelector: React.FC<ProductSelectorProps> = ({
       const matchesSearch =
         !term ||
         p.code.toLowerCase().includes(term) ||
-        p.name.toLowerCase().includes(term) ||
-        p.type.toLowerCase().includes(term) ||
-        p.unit.toLowerCase().includes(term);
+        p.name.toLowerCase().includes(term);
       return matchesCategory && matchesSearch;
     });
   }, [products, modalSearch, modalCategory]);
@@ -214,7 +210,7 @@ export const ProductSelector: React.FC<ProductSelectorProps> = ({
                 className="form-control product-search-input"
                 placeholder={
                   selectedCategory === 'ALL'
-                    ? 'Buscar producto por código, nombre o tipo...'
+                    ? 'Buscar producto por código o nombre...'
                     : `Buscar en "${selectedCategory}"...`
                 }
                 value={searchTerm}
@@ -402,7 +398,7 @@ export const ProductSelector: React.FC<ProductSelectorProps> = ({
                 <input
                   type="text"
                   className="form-control"
-                  placeholder="Buscar por código, nombre o unidad..."
+                  placeholder="Buscar por código o nombre..."
                   value={modalSearch}
                   onChange={(e) => setModalSearch(e.target.value)}
                 />
