@@ -3,21 +3,30 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using OrderManagementApi.Data;
 using OrderManagementApi.Dtos;
+using OrderManagementApi.Services;
 
 namespace OrderManagementApi.Controllers;
 
 [Authorize(Roles = "admin")]
 [ApiController]
 [Route("api/[controller]")]
-public class AdminController : ControllerBase
+public class AdminController : BaseApiController
 {
     private readonly ApplicationDbContext _context;
+    private readonly IExcelService _excelService;
+    private readonly IOrderService _orderService;
 
-    public AdminController(ApplicationDbContext context)
+    public AdminController(ApplicationDbContext context, IExcelService excelService, IOrderService orderService)
     {
         _context = context;
+        _excelService = excelService;
+        _orderService = orderService;
     }
 
+    /// <summary>
+    /// Obtiene el resumen de órdenes e información de una empresa específica para el panel admin.
+    /// Incluye historial de órdenes por mes y los productos más pedidos.
+    /// </summary>
     [HttpGet("summary/{companyId}")]
     public async Task<IActionResult> GetSummary(int companyId)
     {
@@ -70,6 +79,118 @@ public class AdminController : ControllerBase
             CompanyName = company.Name,
             OrdersHistory = ordersHistory,
             TopProducts = topProducts
+        });
+    }
+
+    /// <summary>
+    /// Obtiene todas las órdenes de una empresa (para el panel de Resumen del admin),
+    /// con filtros y paginación.
+    /// </summary>
+    [HttpGet("orders")]
+    public async Task<IActionResult> GetOrders(
+        [FromQuery] int? companyId,
+        [FromQuery] bool? isClosed,
+        [FromQuery] string? searchId,
+        [FromQuery] int page = 1,
+        [FromQuery] int pageSize = 10)
+    {
+        if (page < 1) page = 1;
+        if (pageSize < 1) pageSize = 10;
+
+        // Admin can see all orders (no userId restriction)
+        var allOrders = await _orderService.GetOrdersAsync(null, "admin", companyId, isClosed, searchId);
+
+        var totalItems = allOrders.Count;
+        var paginated = allOrders
+            .Skip((page - 1) * pageSize)
+            .Take(pageSize)
+            .ToList();
+
+        return Ok(new
+        {
+            TotalItems = totalItems,
+            Page = page,
+            PageSize = pageSize,
+            TotalPages = (int)Math.Ceiling((double)totalItems / pageSize),
+            Data = paginated
+        });
+    }
+
+    /// <summary>
+    /// Obtiene el historial de cambios de una orden (panel Admin - Resumen).
+    /// </summary>
+    [HttpGet("orders/{orderId}/history")]
+    public async Task<IActionResult> GetOrderHistory(int orderId)
+    {
+        try
+        {
+            var history = await _orderService.GetOrderHistoryAsync(orderId, CurrentUserId, "admin");
+            return Ok(history);
+        }
+        catch (KeyNotFoundException ex)
+        {
+            return NotFound(new { message = ex.Message });
+        }
+    }
+
+    /// <summary>
+    /// Exporta a Excel las órdenes (panel Admin - Resumen o Órdenes).
+    /// Si hay órdenes abiertas y no se confirma, devuelve 400 con requiresConfirmation=true.
+    /// </summary>
+    [HttpGet("export")]
+    public async Task<IActionResult> Export(
+        [FromQuery] int? companyId,
+        [FromQuery] bool? isClosed,
+        [FromQuery] string? searchId,
+        [FromQuery] bool confirmExportOpen = false)
+    {
+        var orders = await _orderService.GetOrdersAsync(null, "admin", companyId, isClosed, searchId);
+
+        if (!orders.Any())
+        {
+            return BadRequest(new { message = "No hay órdenes para exportar." });
+        }
+
+        bool hasOpenOrders = orders.Any(o => !o.IsClosed);
+
+        if (hasOpenOrders && !confirmExportOpen)
+        {
+            return BadRequest(new
+            {
+                message = "Existen órdenes abiertas en la selección. ¿Está seguro que desea exportarlas?",
+                requiresConfirmation = true
+            });
+        }
+
+        var fileContents = _excelService.ExportOrdersToExcel(orders);
+        return File(
+            fileContents,
+            "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+            $"reporte_admin_{DateTime.UtcNow:yyyyMMddHHmmss}.xlsx"
+        );
+    }
+
+    /// <summary>
+    /// Obtiene estadísticas globales: total de órdenes, empresas activas, usuarios activos.
+    /// </summary>
+    [HttpGet("stats")]
+    public async Task<IActionResult> GetGlobalStats()
+    {
+        var totalOrders = await _context.Orders.CountAsync();
+        var openOrders = await _context.Orders
+            .Where(o => o.CreatedAt >= DateTime.UtcNow.AddDays(-5))
+            .CountAsync();
+        var closedOrders = totalOrders - openOrders;
+        var activeCompanies = await _context.Companies.CountAsync(c => c.IsActive);
+        var activeUsers = await _context.Users.CountAsync(u => u.IsActive);
+
+        return Ok(new
+        {
+            TotalOrders = totalOrders,
+            OpenOrders = openOrders,
+            ClosedOrders = closedOrders,
+            ActiveCompanies = activeCompanies,
+            ActiveUsers = activeUsers
         });
     }
 }
