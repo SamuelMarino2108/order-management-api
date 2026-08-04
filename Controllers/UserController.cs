@@ -70,12 +70,19 @@ public class UserController : BaseApiController
     [HttpPatch("{id}/status")]
     public async Task<IActionResult> ToggleStatus(int id, [FromQuery] bool isActive)
     {
-        var result = await _userService.ToggleUserStatusAsync(id, isActive);
-        if (!result)
+        try
         {
-            return NotFound(new { message = "Usuario no encontrado." });
+            var result = await _userService.ToggleUserStatusAsync(id, isActive);
+            if (!result)
+            {
+                return NotFound(new { message = "Usuario no encontrado." });
+            }
+            return Ok(new { message = $"Usuario {(isActive ? "activado" : "desactivado")} correctamente." });
         }
-        return Ok(new { message = $"Usuario {(isActive ? "activado" : "desactivado")} correctamente." });
+        catch (InvalidOperationException ex)
+        {
+            return BadRequest(new { message = ex.Message });
+        }
     }
 
     [HttpDelete("{id}")]

@@ -139,6 +139,15 @@ public class UserService : IUserService
             throw new InvalidOperationException("Un usuario administrador no puede tener razones sociales asociadas.");
         }
 
+        if (user.Role == UserRole.Admin && updateDto.Role != UserRole.Admin)
+        {
+            var adminCount = await _context.Users.CountAsync(u => u.Role == UserRole.Admin && u.IsActive && u.Id != id);
+            if (adminCount == 0)
+            {
+                throw new InvalidOperationException("No se puede cambiar el rol porque el sistema no puede quedarse sin administradores activos.");
+            }
+        }
+
         user.FullName = updateDto.FullName;
         user.Role = updateDto.Role;
 
@@ -186,6 +195,15 @@ public class UserService : IUserService
             return false;
         }
 
+        if (!isActive && user.Role == UserRole.Admin)
+        {
+            var adminCount = await _context.Users.CountAsync(u => u.Role == UserRole.Admin && u.IsActive && u.Id != id);
+            if (adminCount == 0)
+            {
+                throw new InvalidOperationException("No se puede desactivar al último administrador del sistema.");
+            }
+        }
+
         user.IsActive = isActive;
         await _context.SaveChangesAsync();
         return true;
@@ -215,6 +233,15 @@ public class UserService : IUserService
             if (string.IsNullOrWhiteSpace(confirmPassword) || !_passwordHasher.VerifyPassword(confirmPassword, currentUser.PasswordHash))
             {
                 throw new InvalidOperationException("La autoeliminación requiere confirmación con contraseña válida.");
+            }
+        }
+
+        if (user.Role == UserRole.Admin)
+        {
+            var adminCount = await _context.Users.CountAsync(u => u.Role == UserRole.Admin && u.IsActive && u.Id != id);
+            if (adminCount == 0)
+            {
+                throw new InvalidOperationException("No se puede eliminar al último administrador del sistema.");
             }
         }
 
