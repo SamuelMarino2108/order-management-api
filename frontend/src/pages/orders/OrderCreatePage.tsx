@@ -19,6 +19,7 @@ import {
   ShoppingCart,
   AlertCircle,
   CheckCircle2,
+  Info,
 } from 'lucide-react';
 
 interface OrderItemRow {
@@ -39,8 +40,8 @@ export const OrderCreatePage: React.FC = () => {
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  // Form State
-  const [companyId, setCompanyId] = useState<number | ''>('');
+  // Form State: Multi-company support
+  const [selectedCompanyIds, setSelectedCompanyIds] = useState<number[]>([]);
   const [items, setItems] = useState<OrderItemRow[]>([]);
 
   // Current item being selected in toolbar
@@ -58,11 +59,9 @@ export const OrderCreatePage: React.FC = () => {
         const activeProds = prods.filter((p) => p.isActive);
         setAvailableProducts(activeProds);
 
-        // Pre-select first company if user has only 1 company
+        // Auto-select if user has 1 company
         if (userCompanies.length === 1) {
-          setCompanyId(userCompanies[0].id);
-        } else if (userCompanies.length > 1) {
-          setCompanyId(userCompanies[0].id);
+          setSelectedCompanyIds([userCompanies[0].id]);
         }
       } catch (err) {
         setError(getErrorMessage(err, 'Error al inicializar datos para el pedido.'));
@@ -72,7 +71,23 @@ export const OrderCreatePage: React.FC = () => {
     };
 
     initData();
-  }, [userCompanies.length]);
+  }, [userCompanies]);
+
+  const toggleCompany = (companyId: number) => {
+    setSelectedCompanyIds((prev) =>
+      prev.includes(companyId)
+        ? prev.filter((id) => id !== companyId)
+        : [...prev, companyId]
+    );
+  };
+
+  const handleSelectAllCompanies = () => {
+    if (selectedCompanyIds.length === userCompanies.length) {
+      setSelectedCompanyIds([]);
+    } else {
+      setSelectedCompanyIds(userCompanies.map((c) => c.id));
+    }
+  };
 
   const handleAddItem = () => {
     if (!selectedProductId || !itemQuantity || itemQuantity <= 0) return;
@@ -119,8 +134,8 @@ export const OrderCreatePage: React.FC = () => {
 
   const handleSubmitOrder = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!companyId) {
-      setError('Debe seleccionar una empresa para el pedido.');
+    if (selectedCompanyIds.length === 0) {
+      setError('Debe seleccionar al menos una razón social / empresa para el pedido.');
       return;
     }
     if (items.length === 0) {
@@ -137,7 +152,7 @@ export const OrderCreatePage: React.FC = () => {
       }));
 
       await ordersApi.create({
-        companyIds: [Number(companyId)],
+        companyIds: selectedCompanyIds,
         items: orderItems,
       });
 
@@ -164,7 +179,7 @@ export const OrderCreatePage: React.FC = () => {
           </Link>
           <div className="page-title-group">
             <h1>Crear Nuevo Pedido</h1>
-            <p>Seleccione la empresa destinataria y agregue los productos del catálogo</p>
+            <p>Seleccione la(s) razón(es) social(es) y agregue los productos deseados</p>
           </div>
         </div>
       </div>
@@ -187,35 +202,100 @@ export const OrderCreatePage: React.FC = () => {
       )}
 
       <form onSubmit={handleSubmitOrder}>
-        {/* Step 1: Select Company */}
+        {/* Step 1: Select Companies */}
         <div className="card" style={{ marginBottom: '20px' }}>
-          <div className="card-header">
+          <div className="card-header flex-between">
             <div className="flex-items-center gap-2">
               <Building2 size={18} className="text-primary" />
-              <h2 className="card-title">1. Empresa Solicitante</h2>
+              <h2 className="card-title">1. Razón Social / Empresa Solicitante</h2>
             </div>
-          </div>
-          <div className="card-body">
-            <div className="form-group" style={{ maxWidth: '400px', margin: 0 }}>
-              <label className="form-label" htmlFor="order-company">
-                Seleccione la Empresa Asociada *
-              </label>
-              <select
-                id="order-company"
-                required
-                className="form-select"
-                value={companyId}
-                onChange={(e) => setCompanyId(e.target.value ? Number(e.target.value) : '')}
-                disabled={userCompanies.length === 0}
+            {userCompanies.length > 1 && (
+              <button
+                type="button"
+                className="btn btn-secondary btn-sm"
+                onClick={handleSelectAllCompanies}
               >
-                <option value="">-- Seleccione una empresa --</option>
-                {userCompanies.map((c) => (
-                  <option key={c.id} value={c.id}>
-                    {c.name}
-                  </option>
-                ))}
-              </select>
-            </div>
+                {selectedCompanyIds.length === userCompanies.length
+                  ? 'Deseleccionar todas'
+                  : 'Seleccionar todas'}
+              </button>
+            )}
+          </div>
+
+          <div className="card-body">
+            {userCompanies.length === 1 ? (
+              <div
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '10px',
+                  padding: '12px 16px',
+                  backgroundColor: 'var(--bg-subtle)',
+                  borderRadius: 'var(--radius-md)',
+                  maxWidth: '420px',
+                }}
+              >
+                <Building2 size={20} className="text-primary" />
+                <div>
+                  <div className="text-xs text-muted">Empresa Asociada (Autocompletada):</div>
+                  <div className="font-bold text-sm text-primary">{userCompanies[0].name}</div>
+                </div>
+              </div>
+            ) : (
+              <div>
+                <p className="text-xs text-muted" style={{ marginBottom: '12px' }}>
+                  Seleccione una, varias o todas sus razones sociales asignadas:
+                </p>
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(260px, 1fr))', gap: '12px' }}>
+                  {userCompanies.map((c) => {
+                    const isChecked = selectedCompanyIds.includes(c.id);
+                    return (
+                      <label
+                        key={c.id}
+                        style={{
+                          display: 'flex',
+                          alignItems: 'center',
+                          gap: '10px',
+                          padding: '12px 16px',
+                          borderRadius: 'var(--radius-md)',
+                          border: isChecked ? '2px solid var(--primary-600)' : '1px solid var(--border-color)',
+                          backgroundColor: isChecked ? 'var(--primary-50)' : 'var(--bg-card)',
+                          cursor: 'pointer',
+                          transition: 'var(--transition-fast)',
+                        }}
+                      >
+                        <input
+                          type="checkbox"
+                          checked={isChecked}
+                          onChange={() => toggleCompany(c.id)}
+                          style={{ width: '18px', height: '18px', accentColor: 'var(--primary-600)' }}
+                        />
+                        <span className="font-semibold text-sm">{c.name}</span>
+                      </label>
+                    );
+                  })}
+                </div>
+
+                {selectedCompanyIds.length > 1 && (
+                  <div
+                    className="alert-box alert-info"
+                    style={{
+                      marginTop: '16px',
+                      marginBottom: 0,
+                      backgroundColor: 'var(--primary-50)',
+                      borderColor: 'var(--primary-200)',
+                      color: 'var(--primary-900)',
+                    }}
+                  >
+                    <Info size={18} className="alert-icon text-primary" />
+                    <div className="alert-text text-xs">
+                      <strong>Multi-Empresa:</strong> Ha seleccionado {selectedCompanyIds.length} empresas.
+                      Se generarán {selectedCompanyIds.length} órdenes independientes simultáneamente, una para cada razón social.
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
           </div>
         </div>
 
@@ -378,7 +458,9 @@ export const OrderCreatePage: React.FC = () => {
                 <span className="text-sm font-semibold">
                   Resumen: <strong className="text-primary">{items.length}</strong> productos
                   distintos | <strong className="text-primary">{formatNumber(totalUnits)}</strong> unidades
-                  totales
+                  {selectedCompanyIds.length > 1 && (
+                    <span className="text-muted"> (por cada una de las {selectedCompanyIds.length} empresas)</span>
+                  )}
                 </span>
               </div>
 
@@ -389,10 +471,14 @@ export const OrderCreatePage: React.FC = () => {
                 <button
                   type="submit"
                   className="btn btn-primary"
-                  disabled={submitting || !companyId || items.length === 0}
+                  disabled={submitting || selectedCompanyIds.length === 0 || items.length === 0}
                 >
                   <CheckCircle2 size={18} />
-                  {submitting ? 'Registrando Pedido...' : 'Confirmar y Crear Pedido'}
+                  {submitting
+                    ? 'Registrando Pedido(s)...'
+                    : selectedCompanyIds.length > 1
+                    ? `Confirmar y Crear ${selectedCompanyIds.length} Órdenes`
+                    : 'Confirmar y Crear Pedido'}
                 </button>
               </div>
             </div>
