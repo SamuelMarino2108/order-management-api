@@ -1,10 +1,11 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { companiesApi } from '../../api/companies.api';
 import type { CompanyResponseDto, CompanyCreateDto } from '../../types';
 import { LoadingSpinner } from '../../components/common/LoadingSpinner';
 import { Badge } from '../../components/common/Badge';
 import { Modal } from '../../components/common/Modal';
 import { ConfirmModal } from '../../components/common/ConfirmModal';
+import { SortableTh } from '../../components/common/SortableTh';
 import { formatDate } from '../../utils/helpers';
 import { getErrorMessage } from '../../api/client';
 import {
@@ -16,12 +17,16 @@ import {
   Search,
   AlertCircle,
   CheckCircle2,
+  RotateCcw,
 } from 'lucide-react';
 
 export const AdminCompaniesPage: React.FC = () => {
   const [companies, setCompanies] = useState<CompanyResponseDto[]>([]);
   const [loading, setLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState('');
+  const [statusFilter, setStatusFilter] = useState('');
+  const [sortField, setSortField] = useState('id');
+  const [sortDirection, setSortDirection] = useState<'asc' | 'desc'>('asc');
   const [error, setError] = useState<string | null>(null);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
 
@@ -142,9 +147,57 @@ export const AdminCompaniesPage: React.FC = () => {
     }
   };
 
-  const filteredCompanies = companies.filter((c) =>
-    c.name.toLowerCase().includes(searchTerm.toLowerCase())
-  );
+  const handleSort = (field: string) => {
+    if (sortField === field) {
+      setSortDirection((prev) => (prev === 'asc' ? 'desc' : 'asc'));
+    } else {
+      setSortField(field);
+      setSortDirection('asc');
+    }
+  };
+
+  const handleResetFilters = () => {
+    setSearchTerm('');
+    setStatusFilter('');
+  };
+
+  const hasActiveFilters = Boolean(searchTerm || statusFilter);
+
+  const filteredAndSortedCompanies = useMemo(() => {
+    return companies
+      .filter((c) => {
+        const term = searchTerm.toLowerCase().trim();
+        const matchesSearch = !term || c.name.toLowerCase().includes(term);
+
+        const matchesStatus =
+          !statusFilter ||
+          (statusFilter === 'active' && c.isActive) ||
+          (statusFilter === 'inactive' && !c.isActive);
+
+        return matchesSearch && matchesStatus;
+      })
+      .sort((a, b) => {
+        let comparison = 0;
+        switch (sortField) {
+          case 'id':
+            comparison = a.id - b.id;
+            break;
+          case 'name':
+            comparison = a.name.localeCompare(b.name, 'es', { sensitivity: 'base' });
+            break;
+          case 'isActive':
+            comparison = a.isActive === b.isActive ? 0 : a.isActive ? -1 : 1;
+            break;
+          case 'createdAt':
+            comparison =
+              new Date(a.createdAt || 0).getTime() - new Date(b.createdAt || 0).getTime();
+            break;
+          default:
+            comparison = 0;
+        }
+        return sortDirection === 'asc' ? comparison : -comparison;
+      });
+  }, [companies, searchTerm, statusFilter, sortField, sortDirection]);
 
   return (
     <div>
@@ -178,51 +231,118 @@ export const AdminCompaniesPage: React.FC = () => {
       )}
 
       <div className="card">
-        <div className="card-header flex-between">
-          <div className="input-group" style={{ width: '320px' }}>
-            <span className="input-icon">
-              <Search size={16} />
-            </span>
-            <input
-              type="text"
-              className="form-control"
-              placeholder="Buscar empresa por nombre..."
-              value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
-            />
+        <div className="card-header flex-between" style={{ flexWrap: 'wrap', gap: '12px' }}>
+          <div className="flex-items-center gap-3" style={{ flexWrap: 'wrap' }}>
+            <div className="input-group" style={{ width: '280px' }}>
+              <span className="input-icon">
+                <Search size={16} />
+              </span>
+              <input
+                type="text"
+                className="form-control"
+                placeholder="Buscar empresa por nombre..."
+                value={searchTerm}
+                onChange={(e) => setSearchTerm(e.target.value)}
+              />
+            </div>
+
+            <select
+              className="form-select"
+              style={{ width: '160px' }}
+              value={statusFilter}
+              onChange={(e) => setStatusFilter(e.target.value)}
+              title="Filtrar por Estado"
+            >
+              <option value="">Todos los Estados</option>
+              <option value="active">Activas</option>
+              <option value="inactive">Inactivas</option>
+            </select>
+
+            {hasActiveFilters && (
+              <button
+                type="button"
+                className="btn btn-secondary btn-sm"
+                onClick={handleResetFilters}
+                title="Restablecer filtros"
+              >
+                <RotateCcw size={14} />
+                Limpiar
+              </button>
+            )}
           </div>
+
           <span className="text-xs text-muted font-medium">
-            Total: {filteredCompanies.length} empresas
+            Mostrando: {filteredAndSortedCompanies.length} de {companies.length} empresas
           </span>
         </div>
 
         <div className="card-body" style={{ padding: 0 }}>
           {loading ? (
             <LoadingSpinner text="Cargando empresas..." />
-          ) : filteredCompanies.length === 0 ? (
+          ) : filteredAndSortedCompanies.length === 0 ? (
             <div className="empty-state">
               <Building2 size={40} className="empty-state-icon" />
               <h3 className="empty-state-title">No se encontraron empresas</h3>
               <p className="text-sm">
-                {searchTerm
-                  ? 'No hay empresas que coincidan con la búsqueda.'
+                {hasActiveFilters
+                  ? 'No hay empresas que coincidan con los filtros aplicados.'
                   : 'Aún no hay empresas registradas.'}
               </p>
+              {hasActiveFilters && (
+                <button
+                  type="button"
+                  className="btn btn-secondary btn-sm"
+                  style={{ marginTop: '12px' }}
+                  onClick={handleResetFilters}
+                >
+                  <RotateCcw size={14} />
+                  Limpiar Filtros
+                </button>
+              )}
             </div>
           ) : (
             <div className="table-container" style={{ border: 'none', borderRadius: 0 }}>
               <table className="table">
                 <thead>
                   <tr>
-                    <th style={{ width: '80px' }}>ID</th>
-                    <th>Nombre de Empresa</th>
-                    <th>Estado</th>
-                    <th>Fecha de Creación</th>
+                    <SortableTh
+                      field="id"
+                      currentSortField={sortField}
+                      currentSortDirection={sortDirection}
+                      onSort={handleSort}
+                      style={{ width: '80px' }}
+                    >
+                      ID
+                    </SortableTh>
+                    <SortableTh
+                      field="name"
+                      currentSortField={sortField}
+                      currentSortDirection={sortDirection}
+                      onSort={handleSort}
+                    >
+                      Nombre de Empresa
+                    </SortableTh>
+                    <SortableTh
+                      field="isActive"
+                      currentSortField={sortField}
+                      currentSortDirection={sortDirection}
+                      onSort={handleSort}
+                    >
+                      Estado
+                    </SortableTh>
+                    <SortableTh
+                      field="createdAt"
+                      currentSortField={sortField}
+                      currentSortDirection={sortDirection}
+                      onSort={handleSort}
+                    >
+                      Fecha de Creación
+                    </SortableTh>
                     <th style={{ textAlign: 'right' }}>Acciones</th>
                   </tr>
                 </thead>
                 <tbody>
-                  {filteredCompanies.map((comp) => (
+                  {filteredAndSortedCompanies.map((comp) => (
                     <tr key={comp.id}>
                       <td className="text-muted font-medium">#{comp.id}</td>
                       <td className="font-semibold">{comp.name}</td>

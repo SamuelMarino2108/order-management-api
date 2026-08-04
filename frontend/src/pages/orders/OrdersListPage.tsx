@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import { ordersApi } from '../../api/orders.api';
@@ -11,6 +11,7 @@ import { LoadingSpinner } from '../../components/common/LoadingSpinner';
 import { Badge } from '../../components/common/Badge';
 import { Modal } from '../../components/common/Modal';
 import { Pagination } from '../../components/common/Pagination';
+import { SortableTh } from '../../components/common/SortableTh';
 import { formatDate, formatNumber } from '../../utils/helpers';
 import { getErrorMessage } from '../../api/client';
 import {
@@ -47,6 +48,8 @@ export const OrdersListPage: React.FC = () => {
   const [isClosed, setIsClosed] = useState<boolean | ''>('');
   const [searchId, setSearchId] = useState('');
   const [page, setPage] = useState(1);
+  const [sortField, setSortField] = useState('id');
+  const [sortDirection, setSortDirection] = useState<'asc' | 'desc'>('desc');
 
   // Modals
   const [detailModalOpen, setDetailModalOpen] = useState(false);
@@ -149,6 +152,42 @@ export const OrdersListPage: React.FC = () => {
       setExporting(false);
     }
   };
+
+  const handleSort = (field: string) => {
+    if (sortField === field) {
+      setSortDirection((prev) => (prev === 'asc' ? 'desc' : 'asc'));
+    } else {
+      setSortField(field);
+      setSortDirection('asc');
+    }
+  };
+
+  const sortedOrders = useMemo(() => {
+    const list = [...ordersResult.data];
+    return list.sort((a, b) => {
+      let comparison = 0;
+      switch (sortField) {
+        case 'id':
+          comparison = a.id - b.id;
+          break;
+        case 'companyName':
+          comparison = a.companyName.localeCompare(b.companyName, 'es', { sensitivity: 'base' });
+          break;
+        case 'createdAt':
+          comparison = new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime();
+          break;
+        case 'isClosed':
+          comparison = a.isClosed === b.isClosed ? 0 : a.isClosed ? 1 : -1;
+          break;
+        case 'itemCount':
+          comparison = a.items.length - b.items.length;
+          break;
+        default:
+          comparison = 0;
+      }
+      return sortDirection === 'asc' ? comparison : -comparison;
+    });
+  }, [ordersResult.data, sortField, sortDirection]);
 
   return (
     <div>
@@ -281,16 +320,52 @@ export const OrdersListPage: React.FC = () => {
               <table className="table">
                 <thead>
                   <tr>
-                    <th style={{ width: '90px' }}>Pedido #</th>
-                    <th>Empresa</th>
-                    <th>Fecha Registro</th>
-                    <th>Estado</th>
-                    <th>Productos / Total</th>
+                    <SortableTh
+                      field="id"
+                      currentSortField={sortField}
+                      currentSortDirection={sortDirection}
+                      onSort={handleSort}
+                      style={{ width: '100px' }}
+                    >
+                      Pedido #
+                    </SortableTh>
+                    <SortableTh
+                      field="companyName"
+                      currentSortField={sortField}
+                      currentSortDirection={sortDirection}
+                      onSort={handleSort}
+                    >
+                      Empresa
+                    </SortableTh>
+                    <SortableTh
+                      field="createdAt"
+                      currentSortField={sortField}
+                      currentSortDirection={sortDirection}
+                      onSort={handleSort}
+                    >
+                      Fecha Registro
+                    </SortableTh>
+                    <SortableTh
+                      field="isClosed"
+                      currentSortField={sortField}
+                      currentSortDirection={sortDirection}
+                      onSort={handleSort}
+                    >
+                      Estado
+                    </SortableTh>
+                    <SortableTh
+                      field="itemCount"
+                      currentSortField={sortField}
+                      currentSortDirection={sortDirection}
+                      onSort={handleSort}
+                    >
+                      Productos / Total
+                    </SortableTh>
                     <th style={{ textAlign: 'right' }}>Acciones</th>
                   </tr>
                 </thead>
                 <tbody>
-                  {ordersResult.data.map((order) => {
+                  {sortedOrders.map((order) => {
                     const totalUnits = order.items.reduce(
                       (acc, curr) => acc + Number(curr.quantity),
                       0

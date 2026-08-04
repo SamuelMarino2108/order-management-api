@@ -1,16 +1,19 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { productsApi } from '../../api/products.api';
 import type { ProductResponseDto } from '../../types';
 import { LoadingSpinner } from '../../components/common/LoadingSpinner';
 import { Badge } from '../../components/common/Badge';
+import { SortableTh } from '../../components/common/SortableTh';
 import { getErrorMessage } from '../../api/client';
-import { Package, Search, AlertCircle } from 'lucide-react';
+import { Package, Search, AlertCircle, RotateCcw } from 'lucide-react';
 
 export const ProductsCatalogPage: React.FC = () => {
   const [products, setProducts] = useState<ProductResponseDto[]>([]);
   const [loading, setLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState('');
   const [typeFilter, setTypeFilter] = useState('');
+  const [sortField, setSortField] = useState('name');
+  const [sortDirection, setSortDirection] = useState<'asc' | 'desc'>('asc');
   const [error, setError] = useState<string | null>(null);
 
   const loadProducts = async () => {
@@ -33,14 +36,57 @@ export const ProductsCatalogPage: React.FC = () => {
 
   const distinctTypes = Array.from(new Set(products.map((p) => p.type))).filter(Boolean);
 
-  const filteredProducts = products.filter((p) => {
-    const matchesSearch =
-      p.code.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      p.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      p.type.toLowerCase().includes(searchTerm.toLowerCase());
-    const matchesType = !typeFilter || p.type === typeFilter;
-    return matchesSearch && matchesType;
-  });
+  const handleSort = (field: string) => {
+    if (sortField === field) {
+      setSortDirection((prev) => (prev === 'asc' ? 'desc' : 'asc'));
+    } else {
+      setSortField(field);
+      setSortDirection('asc');
+    }
+  };
+
+  const handleResetFilters = () => {
+    setSearchTerm('');
+    setTypeFilter('');
+  };
+
+  const hasActiveFilters = Boolean(searchTerm || typeFilter);
+
+  const filteredAndSortedProducts = useMemo(() => {
+    return products
+      .filter((p) => {
+        const term = searchTerm.toLowerCase().trim();
+        const matchesSearch =
+          !term ||
+          p.code.toLowerCase().includes(term) ||
+          p.name.toLowerCase().includes(term) ||
+          p.type.toLowerCase().includes(term) ||
+          p.unit.toLowerCase().includes(term);
+
+        const matchesType = !typeFilter || p.type === typeFilter;
+        return matchesSearch && matchesType;
+      })
+      .sort((a, b) => {
+        let comparison = 0;
+        switch (sortField) {
+          case 'code':
+            comparison = a.code.localeCompare(b.code, 'es', { sensitivity: 'base' });
+            break;
+          case 'name':
+            comparison = a.name.localeCompare(b.name, 'es', { sensitivity: 'base' });
+            break;
+          case 'type':
+            comparison = a.type.localeCompare(b.type, 'es', { sensitivity: 'base' });
+            break;
+          case 'unit':
+            comparison = a.unit.localeCompare(b.unit, 'es', { sensitivity: 'base' });
+            break;
+          default:
+            comparison = 0;
+        }
+        return sortDirection === 'asc' ? comparison : -comparison;
+      });
+  }, [products, searchTerm, typeFilter, sortField, sortDirection]);
 
   return (
     <div>
@@ -60,7 +106,7 @@ export const ProductsCatalogPage: React.FC = () => {
 
       <div className="card">
         <div className="card-header flex-between" style={{ flexWrap: 'wrap', gap: '12px' }}>
-          <div className="flex-items-center gap-3">
+          <div className="flex-items-center gap-3" style={{ flexWrap: 'wrap' }}>
             <div className="input-group" style={{ width: '280px' }}>
               <span className="input-icon">
                 <Search size={16} />
@@ -68,7 +114,7 @@ export const ProductsCatalogPage: React.FC = () => {
               <input
                 type="text"
                 className="form-control"
-                placeholder="Buscar por código o nombre..."
+                placeholder="Buscar por código, nombre o unidad..."
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
               />
@@ -79,6 +125,7 @@ export const ProductsCatalogPage: React.FC = () => {
               style={{ width: '180px' }}
               value={typeFilter}
               onChange={(e) => setTypeFilter(e.target.value)}
+              title="Filtrar por Categoría / Tipo"
             >
               <option value="">Todas las Categorías</option>
               {distinctTypes.map((t) => (
@@ -87,40 +134,92 @@ export const ProductsCatalogPage: React.FC = () => {
                 </option>
               ))}
             </select>
+
+            {hasActiveFilters && (
+              <button
+                type="button"
+                className="btn btn-secondary btn-sm"
+                onClick={handleResetFilters}
+                title="Restablecer filtros"
+              >
+                <RotateCcw size={14} />
+                Limpiar
+              </button>
+            )}
           </div>
 
           <span className="text-xs text-muted font-medium">
-            Total Disponibles: {filteredProducts.length} productos
+            Total Disponibles: {filteredAndSortedProducts.length} productos
           </span>
         </div>
 
         <div className="card-body" style={{ padding: 0 }}>
           {loading ? (
             <LoadingSpinner text="Cargando catálogo..." />
-          ) : filteredProducts.length === 0 ? (
+          ) : filteredAndSortedProducts.length === 0 ? (
             <div className="empty-state">
               <Package size={40} className="empty-state-icon" />
               <h3 className="empty-state-title">No se encontraron productos</h3>
               <p className="text-sm">
-                {searchTerm || typeFilter
-                  ? 'No hay productos que coincidan con los criterios de búsqueda.'
+                {hasActiveFilters
+                  ? 'No hay productos que coincidan con los filtros aplicados.'
                   : 'El catálogo no tiene productos activos registrados.'}
               </p>
+              {hasActiveFilters && (
+                <button
+                  type="button"
+                  className="btn btn-secondary btn-sm"
+                  style={{ marginTop: '12px' }}
+                  onClick={handleResetFilters}
+                >
+                  <RotateCcw size={14} />
+                  Limpiar Filtros
+                </button>
+              )}
             </div>
           ) : (
             <div className="table-container" style={{ border: 'none', borderRadius: 0 }}>
               <table className="table">
                 <thead>
                   <tr>
-                    <th style={{ width: '120px' }}>Código</th>
-                    <th>Nombre de Producto</th>
-                    <th>Categoría / Tipo</th>
-                    <th>Unidad de Medida</th>
+                    <SortableTh
+                      field="code"
+                      currentSortField={sortField}
+                      currentSortDirection={sortDirection}
+                      onSort={handleSort}
+                      style={{ width: '120px' }}
+                    >
+                      Código
+                    </SortableTh>
+                    <SortableTh
+                      field="name"
+                      currentSortField={sortField}
+                      currentSortDirection={sortDirection}
+                      onSort={handleSort}
+                    >
+                      Nombre de Producto
+                    </SortableTh>
+                    <SortableTh
+                      field="type"
+                      currentSortField={sortField}
+                      currentSortDirection={sortDirection}
+                      onSort={handleSort}
+                    >
+                      Categoría / Tipo
+                    </SortableTh>
+                    <SortableTh
+                      field="unit"
+                      currentSortField={sortField}
+                      currentSortDirection={sortDirection}
+                      onSort={handleSort}
+                    >
+                      Unidad de Medida
+                    </SortableTh>
                     <th>Disponibilidad</th>
                   </tr>
                 </thead>
                 <tbody>
-                  {filteredProducts.map((p) => (
+                  {filteredAndSortedProducts.map((p) => (
                     <tr key={p.id}>
                       <td>
                         <span className="badge badge-neutral font-bold">{p.code}</span>

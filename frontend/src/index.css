@@ -691,6 +691,15 @@ a:hover {
   border-bottom: 1px solid var(--border-color);
 }
 
+.table th.sortable-th {
+  transition: background-color var(--transition-fast), color var(--transition-fast);
+}
+
+.table th.sortable-th:hover {
+  background-color: #f1f5f9;
+  color: var(--text-main);
+}
+
 .table td {
   padding: 14px 16px;
   border-bottom: 1px solid var(--border-color);

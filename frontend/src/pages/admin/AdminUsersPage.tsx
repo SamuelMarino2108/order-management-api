@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { usersApi } from '../../api/users.api';
 import { companiesApi } from '../../api/companies.api';
 import type {
@@ -11,6 +11,7 @@ import { LoadingSpinner } from '../../components/common/LoadingSpinner';
 import { Badge } from '../../components/common/Badge';
 import { Modal } from '../../components/common/Modal';
 import { ConfirmModal } from '../../components/common/ConfirmModal';
+import { SortableTh } from '../../components/common/SortableTh';
 import { formatDate, isUserAdmin } from '../../utils/helpers';
 import { getErrorMessage } from '../../api/client';
 import {
@@ -26,6 +27,7 @@ import {
   Lock,
   Eye,
   EyeOff,
+  RotateCcw,
 } from 'lucide-react';
 import axios from 'axios';
 
@@ -34,6 +36,11 @@ export const AdminUsersPage: React.FC = () => {
   const [companies, setCompanies] = useState<CompanyResponseDto[]>([]);
   const [loading, setLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState('');
+  const [roleFilter, setRoleFilter] = useState('');
+  const [statusFilter, setStatusFilter] = useState('');
+  const [companyFilter, setCompanyFilter] = useState('');
+  const [sortField, setSortField] = useState('id');
+  const [sortDirection, setSortDirection] = useState<'asc' | 'desc'>('asc');
   const [error, setError] = useState<string | null>(null);
   const [modalError, setModalError] = useState<string | null>(null);
   const [deleteModalError, setDeleteModalError] = useState<string | null>(null);
@@ -265,11 +272,96 @@ export const AdminUsersPage: React.FC = () => {
     }
   };
 
-  const filteredUsers = users.filter(
-    (u) =>
-      u.fullName.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      u.email.toLowerCase().includes(searchTerm.toLowerCase())
+  const handleSort = (field: string) => {
+    if (sortField === field) {
+      setSortDirection((prev) => (prev === 'asc' ? 'desc' : 'asc'));
+    } else {
+      setSortField(field);
+      setSortDirection('asc');
+    }
+  };
+
+  const handleResetFilters = () => {
+    setSearchTerm('');
+    setRoleFilter('');
+    setStatusFilter('');
+    setCompanyFilter('');
+  };
+
+  const hasActiveFilters = Boolean(
+    searchTerm || roleFilter || statusFilter || companyFilter
   );
+
+  const filteredAndSortedUsers = useMemo(() => {
+    return users
+      .filter((u) => {
+        // Search filter
+        const term = searchTerm.toLowerCase().trim();
+        const matchesSearch =
+          !term ||
+          u.fullName.toLowerCase().includes(term) ||
+          u.email.toLowerCase().includes(term);
+
+        // Role filter
+        const isAdmin = isUserAdmin(u.role);
+        const matchesRole =
+          !roleFilter ||
+          (roleFilter === 'admin' && isAdmin) ||
+          (roleFilter === 'normal' && !isAdmin);
+
+        // Status filter
+        const matchesStatus =
+          !statusFilter ||
+          (statusFilter === 'active' && u.isActive) ||
+          (statusFilter === 'inactive' && !u.isActive);
+
+        // Company filter
+        const matchesCompany =
+          !companyFilter ||
+          isAdmin ||
+          u.companies.some((c) => c.id === Number(companyFilter));
+
+        return matchesSearch && matchesRole && matchesStatus && matchesCompany;
+      })
+      .sort((a, b) => {
+        let comparison = 0;
+        switch (sortField) {
+          case 'id':
+            comparison = a.id - b.id;
+            break;
+          case 'fullName':
+            comparison = a.fullName.localeCompare(b.fullName, 'es', { sensitivity: 'base' });
+            break;
+          case 'email':
+            comparison = a.email.localeCompare(b.email, 'es', { sensitivity: 'base' });
+            break;
+          case 'role': {
+            const aAdmin = isUserAdmin(a.role) ? 1 : 0;
+            const bAdmin = isUserAdmin(b.role) ? 1 : 0;
+            comparison = bAdmin - aAdmin;
+            break;
+          }
+          case 'isActive':
+            comparison = a.isActive === b.isActive ? 0 : a.isActive ? -1 : 1;
+            break;
+          case 'createdAt':
+            comparison =
+              new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime();
+            break;
+          default:
+            comparison = 0;
+        }
+        return sortDirection === 'asc' ? comparison : -comparison;
+      });
+  }, [
+    users,
+    searchTerm,
+    roleFilter,
+    statusFilter,
+    companyFilter,
+    sortField,
+    sortDirection,
+  ]);
 
   return (
     <div>
@@ -299,53 +391,159 @@ export const AdminUsersPage: React.FC = () => {
       )}
 
       <div className="card">
-        <div className="card-header flex-between">
-          <div className="input-group" style={{ width: '320px' }}>
-            <span className="input-icon">
-              <Search size={16} />
+        <div className="card-header" style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
+          <div className="flex-between" style={{ width: '100%', flexWrap: 'wrap', gap: '12px' }}>
+            <div className="flex-items-center gap-3" style={{ flexWrap: 'wrap', flex: 1 }}>
+              <div className="input-group" style={{ width: '260px' }}>
+                <span className="input-icon">
+                  <Search size={16} />
+                </span>
+                <input
+                  type="text"
+                  className="form-control"
+                  placeholder="Buscar por nombre o correo..."
+                  value={searchTerm}
+                  onChange={(e) => setSearchTerm(e.target.value)}
+                />
+              </div>
+
+              {/* Role filter */}
+              <select
+                className="form-select"
+                style={{ width: '170px' }}
+                value={roleFilter}
+                onChange={(e) => setRoleFilter(e.target.value)}
+                title="Filtrar por Rol"
+              >
+                <option value="">Todos los Roles</option>
+                <option value="admin">Administrador</option>
+                <option value="normal">Usuario Normal</option>
+              </select>
+
+              {/* Status filter */}
+              <select
+                className="form-select"
+                style={{ width: '150px' }}
+                value={statusFilter}
+                onChange={(e) => setStatusFilter(e.target.value)}
+                title="Filtrar por Estado"
+              >
+                <option value="">Todos los Estados</option>
+                <option value="active">Activos</option>
+                <option value="inactive">Inactivos</option>
+              </select>
+
+              {/* Company filter */}
+              <select
+                className="form-select"
+                style={{ width: '190px' }}
+                value={companyFilter}
+                onChange={(e) => setCompanyFilter(e.target.value)}
+                title="Filtrar por Empresa"
+              >
+                <option value="">Todas las Empresas</option>
+                {companies.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.name} {!c.isActive ? '(Inactiva)' : ''}
+                  </option>
+                ))}
+              </select>
+
+              {hasActiveFilters && (
+                <button
+                  type="button"
+                  className="btn btn-secondary btn-sm"
+                  onClick={handleResetFilters}
+                  title="Restablecer todos los filtros"
+                >
+                  <RotateCcw size={14} />
+                  Limpiar
+                </button>
+              )}
+            </div>
+
+            <span className="text-xs text-muted font-medium">
+              Mostrando: {filteredAndSortedUsers.length} de {users.length} usuarios
             </span>
-            <input
-              type="text"
-              className="form-control"
-              placeholder="Buscar por nombre o correo..."
-              value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
-            />
           </div>
-          <span className="text-xs text-muted font-medium">
-            Total: {filteredUsers.length} usuarios
-          </span>
         </div>
 
         <div className="card-body" style={{ padding: 0 }}>
           {loading ? (
             <LoadingSpinner text="Cargando lista de usuarios..." />
-          ) : filteredUsers.length === 0 ? (
+          ) : filteredAndSortedUsers.length === 0 ? (
             <div className="empty-state">
               <Users size={40} className="empty-state-icon" />
               <h3 className="empty-state-title">No se encontraron usuarios</h3>
               <p className="text-sm">
-                {searchTerm
-                  ? 'No hay coincidencias con los términos de búsqueda.'
+                {hasActiveFilters
+                  ? 'No hay usuarios que coincidan con los filtros aplicados.'
                   : 'Aún no hay usuarios en el sistema.'}
               </p>
+              {hasActiveFilters && (
+                <button
+                  type="button"
+                  className="btn btn-secondary btn-sm"
+                  style={{ marginTop: '12px' }}
+                  onClick={handleResetFilters}
+                >
+                  <RotateCcw size={14} />
+                  Limpiar Filtros
+                </button>
+              )}
             </div>
           ) : (
             <div className="table-container" style={{ border: 'none', borderRadius: 0 }}>
               <table className="table">
                 <thead>
                   <tr>
-                    <th style={{ width: '60px' }}>ID</th>
-                    <th>Usuario</th>
-                    <th>Rol</th>
+                    <SortableTh
+                      field="id"
+                      currentSortField={sortField}
+                      currentSortDirection={sortDirection}
+                      onSort={handleSort}
+                      style={{ width: '75px' }}
+                    >
+                      ID
+                    </SortableTh>
+                    <SortableTh
+                      field="fullName"
+                      currentSortField={sortField}
+                      currentSortDirection={sortDirection}
+                      onSort={handleSort}
+                    >
+                      Usuario
+                    </SortableTh>
+                    <SortableTh
+                      field="role"
+                      currentSortField={sortField}
+                      currentSortDirection={sortDirection}
+                      onSort={handleSort}
+                    >
+                      Rol
+                    </SortableTh>
                     <th>Empresas Asignadas</th>
-                    <th>Estado</th>
-                    <th>Creado El</th>
+                    <SortableTh
+                      field="isActive"
+                      currentSortField={sortField}
+                      currentSortDirection={sortDirection}
+                      onSort={handleSort}
+                    >
+                      Estado
+                    </SortableTh>
+                    <SortableTh
+                      field="createdAt"
+                      currentSortField={sortField}
+                      currentSortDirection={sortDirection}
+                      onSort={handleSort}
+                    >
+                      Creado El
+                    </SortableTh>
                     <th style={{ textAlign: 'right' }}>Acciones</th>
                   </tr>
                 </thead>
                 <tbody>
-                  {filteredUsers.map((u) => {
+                  {filteredAndSortedUsers.map((u) => {
                     const isAdmin = isUserAdmin(u.role);
                     return (
                       <tr key={u.id}>

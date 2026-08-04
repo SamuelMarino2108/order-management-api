@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { productsApi } from '../../api/products.api';
 import type {
   ProductResponseDto,
@@ -10,6 +10,7 @@ import { LoadingSpinner } from '../../components/common/LoadingSpinner';
 import { Badge } from '../../components/common/Badge';
 import { Modal } from '../../components/common/Modal';
 import { ConfirmModal } from '../../components/common/ConfirmModal';
+import { SortableTh } from '../../components/common/SortableTh';
 import { formatDate } from '../../utils/helpers';
 import { getErrorMessage } from '../../api/client';
 import {
@@ -22,6 +23,7 @@ import {
   AlertCircle,
   CheckCircle2,
   Layers,
+  RotateCcw,
 } from 'lucide-react';
 
 export const AdminProductsPage: React.FC = () => {
@@ -29,6 +31,9 @@ export const AdminProductsPage: React.FC = () => {
   const [loading, setLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState('');
   const [typeFilter, setTypeFilter] = useState('');
+  const [statusFilter, setStatusFilter] = useState('');
+  const [sortField, setSortField] = useState('name');
+  const [sortDirection, setSortDirection] = useState<'asc' | 'desc'>('asc');
   const [error, setError] = useState<string | null>(null);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
 
@@ -175,14 +180,73 @@ export const AdminProductsPage: React.FC = () => {
   // Types list for filter
   const distinctTypes = Array.from(new Set(products.map((p) => p.type))).filter(Boolean);
 
-  const filteredProducts = products.filter((p) => {
-    const matchesSearch =
-      p.code.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      p.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      p.type.toLowerCase().includes(searchTerm.toLowerCase());
-    const matchesType = !typeFilter || p.type === typeFilter;
-    return matchesSearch && matchesType;
-  });
+  const handleSort = (field: string) => {
+    if (sortField === field) {
+      setSortDirection((prev) => (prev === 'asc' ? 'desc' : 'asc'));
+    } else {
+      setSortField(field);
+      setSortDirection('asc');
+    }
+  };
+
+  const handleResetFilters = () => {
+    setSearchTerm('');
+    setTypeFilter('');
+    setStatusFilter('');
+  };
+
+  const hasActiveFilters = Boolean(searchTerm || typeFilter || statusFilter);
+
+  const filteredAndSortedProducts = useMemo(() => {
+    return products
+      .filter((p) => {
+        const term = searchTerm.toLowerCase().trim();
+        const matchesSearch =
+          !term ||
+          p.code.toLowerCase().includes(term) ||
+          p.name.toLowerCase().includes(term) ||
+          p.type.toLowerCase().includes(term) ||
+          p.unit.toLowerCase().includes(term);
+
+        const matchesType = !typeFilter || p.type === typeFilter;
+
+        const matchesStatus =
+          !statusFilter ||
+          (statusFilter === 'active' && p.isActive) ||
+          (statusFilter === 'inactive' && !p.isActive);
+
+        return matchesSearch && matchesType && matchesStatus;
+      })
+      .sort((a, b) => {
+        let comparison = 0;
+        switch (sortField) {
+          case 'code':
+            comparison = a.code.localeCompare(b.code, 'es', { sensitivity: 'base' });
+            break;
+          case 'name':
+            comparison = a.name.localeCompare(b.name, 'es', { sensitivity: 'base' });
+            break;
+          case 'type':
+            comparison = a.type.localeCompare(b.type, 'es', { sensitivity: 'base' });
+            break;
+          case 'unit':
+            comparison = a.unit.localeCompare(b.unit, 'es', { sensitivity: 'base' });
+            break;
+          case 'isActive':
+            comparison = a.isActive === b.isActive ? 0 : a.isActive ? -1 : 1;
+            break;
+          case 'creator': {
+            const aCreator = a.creatorName || `Usuario #${a.createdById}`;
+            const bCreator = b.creatorName || `Usuario #${b.createdById}`;
+            comparison = aCreator.localeCompare(bCreator, 'es', { sensitivity: 'base' });
+            break;
+          }
+          default:
+            comparison = 0;
+        }
+        return sortDirection === 'asc' ? comparison : -comparison;
+      });
+  }, [products, searchTerm, typeFilter, statusFilter, sortField, sortDirection]);
 
   return (
     <div>
@@ -213,7 +277,7 @@ export const AdminProductsPage: React.FC = () => {
 
       <div className="card">
         <div className="card-header flex-between" style={{ flexWrap: 'wrap', gap: '12px' }}>
-          <div className="flex-items-center gap-3">
+          <div className="flex-items-center gap-3" style={{ flexWrap: 'wrap' }}>
             <div className="input-group" style={{ width: '280px' }}>
               <span className="input-icon">
                 <Search size={16} />
@@ -221,7 +285,7 @@ export const AdminProductsPage: React.FC = () => {
               <input
                 type="text"
                 className="form-control"
-                placeholder="Buscar por código o nombre..."
+                placeholder="Buscar por código, nombre o unidad..."
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
               />
@@ -232,6 +296,7 @@ export const AdminProductsPage: React.FC = () => {
               style={{ width: '180px' }}
               value={typeFilter}
               onChange={(e) => setTypeFilter(e.target.value)}
+              title="Filtrar por Categoría / Tipo"
             >
               <option value="">Todos los Tipos</option>
               {distinctTypes.map((t) => (
@@ -240,42 +305,121 @@ export const AdminProductsPage: React.FC = () => {
                 </option>
               ))}
             </select>
+
+            <select
+              className="form-select"
+              style={{ width: '160px' }}
+              value={statusFilter}
+              onChange={(e) => setStatusFilter(e.target.value)}
+              title="Filtrar por Estado"
+            >
+              <option value="">Todos los Estados</option>
+              <option value="active">Activos</option>
+              <option value="inactive">Inactivos</option>
+            </select>
+
+            {hasActiveFilters && (
+              <button
+                type="button"
+                className="btn btn-secondary btn-sm"
+                onClick={handleResetFilters}
+                title="Restablecer filtros"
+              >
+                <RotateCcw size={14} />
+                Limpiar
+              </button>
+            )}
           </div>
 
           <span className="text-xs text-muted font-medium">
-            Total: {filteredProducts.length} productos
+            Mostrando: {filteredAndSortedProducts.length} de {products.length} productos
           </span>
         </div>
 
         <div className="card-body" style={{ padding: 0 }}>
           {loading ? (
             <LoadingSpinner text="Cargando catálogo..." />
-          ) : filteredProducts.length === 0 ? (
+          ) : filteredAndSortedProducts.length === 0 ? (
             <div className="empty-state">
               <Package size={40} className="empty-state-icon" />
               <h3 className="empty-state-title">No se encontraron productos</h3>
               <p className="text-sm">
-                {searchTerm || typeFilter
+                {hasActiveFilters
                   ? 'No hay productos que cumplan con los filtros seleccionados.'
                   : 'Aún no hay productos en el catálogo.'}
               </p>
+              {hasActiveFilters && (
+                <button
+                  type="button"
+                  className="btn btn-secondary btn-sm"
+                  style={{ marginTop: '12px' }}
+                  onClick={handleResetFilters}
+                >
+                  <RotateCcw size={14} />
+                  Limpiar Filtros
+                </button>
+              )}
             </div>
           ) : (
             <div className="table-container" style={{ border: 'none', borderRadius: 0 }}>
               <table className="table">
                 <thead>
                   <tr>
-                    <th style={{ width: '100px' }}>Código</th>
-                    <th>Nombre de Producto</th>
-                    <th>Tipo</th>
-                    <th>Unidad</th>
-                    <th>Estado</th>
-                    <th>Registrado Por</th>
+                    <SortableTh
+                      field="code"
+                      currentSortField={sortField}
+                      currentSortDirection={sortDirection}
+                      onSort={handleSort}
+                      style={{ width: '110px' }}
+                    >
+                      Código
+                    </SortableTh>
+                    <SortableTh
+                      field="name"
+                      currentSortField={sortField}
+                      currentSortDirection={sortDirection}
+                      onSort={handleSort}
+                    >
+                      Nombre de Producto
+                    </SortableTh>
+                    <SortableTh
+                      field="type"
+                      currentSortField={sortField}
+                      currentSortDirection={sortDirection}
+                      onSort={handleSort}
+                    >
+                      Tipo
+                    </SortableTh>
+                    <SortableTh
+                      field="unit"
+                      currentSortField={sortField}
+                      currentSortDirection={sortDirection}
+                      onSort={handleSort}
+                      style={{ width: '100px' }}
+                    >
+                      Unidad
+                    </SortableTh>
+                    <SortableTh
+                      field="isActive"
+                      currentSortField={sortField}
+                      currentSortDirection={sortDirection}
+                      onSort={handleSort}
+                    >
+                      Estado
+                    </SortableTh>
+                    <SortableTh
+                      field="creator"
+                      currentSortField={sortField}
+                      currentSortDirection={sortDirection}
+                      onSort={handleSort}
+                    >
+                      Registrado Por
+                    </SortableTh>
                     <th style={{ textAlign: 'right' }}>Acciones</th>
                   </tr>
                 </thead>
                 <tbody>
-                  {filteredProducts.map((p) => (
+                  {filteredAndSortedProducts.map((p) => (
                     <tr key={p.id}>
                       <td>
                         <span className="badge badge-neutral font-semibold">{p.code}</span>
