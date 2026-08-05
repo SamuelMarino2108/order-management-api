@@ -1,8 +1,5 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.EntityFrameworkCore;
-using OrderManagementApi.Data;
-using OrderManagementApi.Dtos;
 using OrderManagementApi.Services;
 
 namespace OrderManagementApi.Controllers;
@@ -12,13 +9,13 @@ namespace OrderManagementApi.Controllers;
 [Route("api/[controller]")]
 public class AdminController : BaseApiController
 {
-    private readonly ApplicationDbContext _context;
+    private readonly IAdminService _adminService;
     private readonly IExcelService _excelService;
     private readonly IOrderService _orderService;
 
-    public AdminController(ApplicationDbContext context, IExcelService excelService, IOrderService orderService)
+    public AdminController(IAdminService adminService, IExcelService excelService, IOrderService orderService)
     {
-        _context = context;
+        _adminService = adminService;
         _excelService = excelService;
         _orderService = orderService;
     }
@@ -30,56 +27,12 @@ public class AdminController : BaseApiController
     [HttpGet("summary/{companyId}")]
     public async Task<IActionResult> GetSummary(int companyId)
     {
-        var company = await _context.Companies.FindAsync(companyId);
-        if (company == null)
+        var summary = await _adminService.GetCompanySummaryAsync(companyId);
+        if (summary == null)
         {
             return NotFound(new { message = "Empresa no encontrada." });
         }
-
-        var dbHistory = await _context.Orders
-            .Where(o => o.CompanyId == companyId)
-            .GroupBy(o => new { Year = o.CreatedAt.Year, Month = o.CreatedAt.Month })
-            .Select(g => new { g.Key.Year, g.Key.Month, Count = g.Count() })
-            .ToListAsync();
-
-        var monthNames = new[] {
-            "", "Enero", "Febrero", "Marzo", "Abril", "Mayo", "Junio",
-            "Julio", "Agosto", "Septiembre", "Octubre", "Noviembre", "Diciembre"
-        };
-
-        var ordersHistory = dbHistory
-            .Select(x => new MonthYearOrderCountDto
-            {
-                Year = x.Year,
-                Month = x.Month,
-                MonthName = x.Month >= 1 && x.Month <= 12 ? monthNames[x.Month] : "",
-                OrderCount = x.Count
-            })
-            .OrderByDescending(x => x.Year)
-            .ThenByDescending(x => x.Month)
-            .ToList();
-
-        var topProducts = await _context.OrderItems
-            .Where(oi => oi.Order.CompanyId == companyId)
-            .GroupBy(oi => new { oi.ProductId, oi.Product.Code, oi.Product.Name })
-            .Select(g => new ProductOrderCountDto
-            {
-                ProductId = g.Key.ProductId,
-                ProductCode = g.Key.Code,
-                ProductName = g.Key.Name,
-                TotalQuantityOrdered = g.Sum(oi => oi.Quantity)
-            })
-            .OrderByDescending(x => x.TotalQuantityOrdered)
-            .Take(10)
-            .ToListAsync();
-
-        return Ok(new DashboardSummaryDto
-        {
-            CompanyId = companyId,
-            CompanyName = company.Name,
-            OrdersHistory = ordersHistory,
-            TopProducts = topProducts
-        });
+        return Ok(summary);
     }
 
     /// <summary>
@@ -206,21 +159,7 @@ public class AdminController : BaseApiController
     [HttpGet("stats")]
     public async Task<IActionResult> GetGlobalStats()
     {
-        var totalOrders = await _context.Orders.CountAsync();
-        var openOrders = await _context.Orders
-            .Where(o => o.CreatedAt >= DateTime.UtcNow.AddDays(-5))
-            .CountAsync();
-        var closedOrders = totalOrders - openOrders;
-        var activeCompanies = await _context.Companies.CountAsync(c => c.IsActive);
-        var activeUsers = await _context.Users.CountAsync(u => u.IsActive);
-
-        return Ok(new
-        {
-            TotalOrders = totalOrders,
-            OpenOrders = openOrders,
-            ClosedOrders = closedOrders,
-            ActiveCompanies = activeCompanies,
-            ActiveUsers = activeUsers
-        });
+        var stats = await _adminService.GetGlobalStatsAsync();
+        return Ok(stats);
     }
 }
