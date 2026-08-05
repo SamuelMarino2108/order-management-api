@@ -1,5 +1,5 @@
-import React from 'react';
-import { NavLink, Outlet, useNavigate } from 'react-router-dom';
+import React, { useState, useEffect } from 'react';
+import { NavLink, Outlet, useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import {
   LayoutDashboard,
@@ -11,11 +11,20 @@ import {
   LogOut,
   PackageCheck,
   ShieldAlert,
+  Menu,
+  X,
 } from 'lucide-react';
 
 export const DashboardLayout: React.FC = () => {
   const { user, isAdmin, logout } = useAuth();
   const navigate = useNavigate();
+  const location = useLocation();
+  const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
+
+  // Close mobile menu on route change
+  useEffect(() => {
+    setIsMobileMenuOpen(false);
+  }, [location.pathname]);
 
   const handleLogout = () => {
     logout();
@@ -33,22 +42,40 @@ export const DashboardLayout: React.FC = () => {
 
   return (
     <div className="app-layout">
+      {/* Mobile Backdrop Overlay */}
+      {isMobileMenuOpen && (
+        <div
+          className="mobile-sidebar-backdrop"
+          onClick={() => setIsMobileMenuOpen(false)}
+        />
+      )}
+
       {/* Sidebar */}
-      <aside className="sidebar">
-        <div className="sidebar-header">
-          <div className="sidebar-logo-icon">
-            <PackageCheck size={22} />
+      <aside className={`sidebar ${isMobileMenuOpen ? 'mobile-open' : ''}`}>
+        <div className="sidebar-header flex-items-center justify-between">
+          <div className="flex-items-center gap-2">
+            <div className="sidebar-logo-icon">
+              <PackageCheck size={22} />
+            </div>
+            <div>
+              <div className="sidebar-brand-text">Order Management</div>
+              <span
+                className={`sidebar-badge-role ${
+                  isAdmin ? 'sidebar-badge-admin' : 'sidebar-badge-normal'
+                }`}
+              >
+                {isAdmin ? 'Administrador' : 'Usuario Normal'}
+              </span>
+            </div>
           </div>
-          <div>
-            <div className="sidebar-brand-text">Order Management</div>
-            <span
-              className={`sidebar-badge-role ${
-                isAdmin ? 'sidebar-badge-admin' : 'sidebar-badge-normal'
-              }`}
-            >
-              {isAdmin ? 'Administrador' : 'Usuario Normal'}
-            </span>
-          </div>
+          <button
+            type="button"
+            className="btn-icon mobile-close-btn"
+            onClick={() => setIsMobileMenuOpen(false)}
+            aria-label="Cerrar menú"
+          >
+            <X size={20} />
+          </button>
         </div>
 
         <nav className="sidebar-nav">
@@ -170,9 +197,18 @@ export const DashboardLayout: React.FC = () => {
       <div className="main-content-wrapper">
         <header className="top-navbar">
           <div className="flex-items-center gap-3">
+            <button
+              type="button"
+              className="btn-icon mobile-menu-toggle"
+              onClick={() => setIsMobileMenuOpen(true)}
+              aria-label="Abrir menú"
+            >
+              <Menu size={22} />
+            </button>
+
             {!isAdmin && user?.companies && user.companies.length > 0 && (
               <div className="flex-items-center gap-2">
-                <span className="text-xs text-muted font-medium">Empresas asignadas:</span>
+                <span className="text-xs text-muted font-medium mobile-hide">Empresas asignadas:</span>
                 <div className="flex-items-center gap-1" style={{ flexWrap: 'wrap' }}>
                   {user.companies.map((c) => (
                     <span key={c.id} className="badge badge-info" style={{ fontSize: '11px' }}>
@@ -204,3 +240,4 @@ export const DashboardLayout: React.FC = () => {
     </div>
   );
 };
+
