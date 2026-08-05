@@ -56,7 +56,15 @@ public class OrderService : IOrderService
 
         if (isClosed.HasValue)
         {
-            query = query.Where(o => o.IsClosed == isClosed.Value);
+            var cutoffDate = DateTime.UtcNow.AddDays(-5);
+            if (isClosed.Value)
+            {
+                query = query.Where(o => o.CreatedAt < cutoffDate);
+            }
+            else
+            {
+                query = query.Where(o => o.CreatedAt >= cutoffDate);
+            }
         }
 
         if (!string.IsNullOrWhiteSpace(searchId))
