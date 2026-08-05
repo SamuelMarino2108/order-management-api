@@ -90,7 +90,6 @@ public class ApplicationDbContext : DbContext
         {
             entity.HasIndex(o => o.CompanyId);
             entity.HasIndex(o => o.CreatedById);
-            entity.HasIndex(o => o.IsClosed);
             entity.HasIndex(o => o.CreatedAt);
 
             entity.HasOne(o => o.Company)
