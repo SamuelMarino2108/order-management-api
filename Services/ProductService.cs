@@ -26,7 +26,7 @@ public class ProductService : IProductService
 
     public async Task<List<ProductResponseDto>> GetAllProductsAsync(bool includeInactive = false)
     {
-        var query = _context.Products.Include(p => p.Creator).AsQueryable();
+        var query = _context.Products.AsNoTracking().Include(p => p.Creator).AsQueryable();
         if (!includeInactive)
         {
             query = query.Where(p => p.IsActive);
@@ -42,6 +42,7 @@ public class ProductService : IProductService
     public async Task<ProductResponseDto?> GetProductByIdAsync(int id)
     {
         var product = await _context.Products
+            .AsNoTracking()
             .Include(p => p.Creator)
             .FirstOrDefaultAsync(p => p.Id == id);
 

@@ -29,6 +29,7 @@ public class UserService : IUserService
     public async Task<List<UserResponseDto>> GetAllUsersAsync()
     {
         var users = await _context.Users
+            .AsNoTracking()
             .Include(u => u.UserCompanies)
             .ThenInclude(uc => uc.Company)
             .OrderBy(u => u.Id)
@@ -40,6 +41,7 @@ public class UserService : IUserService
     public async Task<UserResponseDto?> GetUserByIdAsync(int id)
     {
         var user = await _context.Users
+            .AsNoTracking()
             .Include(u => u.UserCompanies)
             .ThenInclude(uc => uc.Company)
             .FirstOrDefaultAsync(u => u.Id == id);

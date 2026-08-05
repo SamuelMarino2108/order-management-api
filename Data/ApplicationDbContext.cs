@@ -60,6 +60,9 @@ public class ApplicationDbContext : DbContext
         // products configuration
         modelBuilder.Entity<Product>(entity =>
         {
+            entity.HasIndex(p => p.IsActive);
+            entity.HasIndex(p => p.Code);
+
             entity.HasOne(p => p.Creator)
                 .WithMany(u => u.Products)
                 .HasForeignKey(p => p.CreatedById)
@@ -69,6 +72,8 @@ public class ApplicationDbContext : DbContext
         // product_history configuration
         modelBuilder.Entity<ProductHistory>(entity =>
         {
+            entity.HasIndex(ph => ph.ProductId);
+
             entity.HasOne(ph => ph.Product)
                 .WithMany(p => p.ProductHistories)
                 .HasForeignKey(ph => ph.ProductId)
@@ -83,6 +88,11 @@ public class ApplicationDbContext : DbContext
         // orders configuration
         modelBuilder.Entity<Order>(entity =>
         {
+            entity.HasIndex(o => o.CompanyId);
+            entity.HasIndex(o => o.CreatedById);
+            entity.HasIndex(o => o.IsClosed);
+            entity.HasIndex(o => o.CreatedAt);
+
             entity.HasOne(o => o.Company)
                 .WithMany(c => c.Orders)
                 .HasForeignKey(o => o.CompanyId)

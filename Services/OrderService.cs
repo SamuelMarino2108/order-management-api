@@ -31,6 +31,7 @@ public class OrderService : IOrderService
         string? searchId)
     {
         var query = _context.Orders
+            .AsNoTracking()
             .Include(o => o.Company)
             .Include(o => o.Creator)
             .Include(o => o.OrderItems)
@@ -40,6 +41,7 @@ public class OrderService : IOrderService
         if (role == UserRole.Normal.ToString().ToLower() && userId.HasValue)
         {
             var userCompanyIds = await _context.UserCompanies
+                .AsNoTracking()
                 .Where(uc => uc.UserId == userId.Value)
                 .Select(uc => uc.CompanyId)
                 .ToListAsync();
@@ -50,6 +52,11 @@ public class OrderService : IOrderService
         if (companyId.HasValue)
         {
             query = query.Where(o => o.CompanyId == companyId.Value);
+        }
+
+        if (isClosed.HasValue)
+        {
+            query = query.Where(o => o.IsClosed == isClosed.Value);
         }
 
         if (!string.IsNullOrWhiteSpace(searchId))
@@ -68,17 +75,13 @@ public class OrderService : IOrderService
             .OrderByDescending(o => o.CreatedAt)
             .ToListAsync();
 
-        if (isClosed.HasValue)
-        {
-            orders = orders.Where(o => o.IsClosed == isClosed.Value).ToList();
-        }
-
         return orders.Select(MapToResponseDto).ToList();
     }
 
     public async Task<OrderResponseDto?> GetOrderByIdAsync(int id, int userId, string role)
     {
         var order = await _context.Orders
+            .AsNoTracking()
             .Include(o => o.Company)
             .Include(o => o.Creator)
             .Include(o => o.OrderItems)
