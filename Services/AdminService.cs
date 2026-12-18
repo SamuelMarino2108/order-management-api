@@ -42,19 +42,19 @@ public class AdminService : IAdminService
             return null;
         }
 
-        var dbHistory = await _context.Orders
-            .Where(o => o.CompanyId == companyId)
-            .GroupBy(o => new { Year = o.CreatedAt.Year, Month = o.CreatedAt.Month })
-            .Select(g => new { g.Key.Year, g.Key.Month, Count = g.Count() })
+        var dbHistory = await _context.OrderItems
+            .Where(oi => oi.Order.CompanyId == companyId)
+            .GroupBy(oi => new { Year = oi.Order.CreatedAt.Year, Month = oi.Order.CreatedAt.Month })
+            .Select(g => new { g.Key.Year, g.Key.Month, Volume = g.Sum(oi => oi.Quantity) })
             .ToListAsync();
 
-        var ordersHistory = dbHistory
-            .Select(x => new MonthYearOrderCountDto
+        var monthlyVolumeHistory = dbHistory
+            .Select(x => new MonthYearOrderVolumeDto
             {
                 Year = x.Year,
                 Month = x.Month,
                 MonthName = x.Month >= 1 && x.Month <= 12 ? MonthNames[x.Month] : string.Empty,
-                OrderCount = x.Count
+                TotalVolume = x.Volume
             })
             .OrderByDescending(x => x.Year)
             .ThenByDescending(x => x.Month)
@@ -78,7 +78,7 @@ public class AdminService : IAdminService
         {
             CompanyId = companyId,
             CompanyName = company.Name,
-            OrdersHistory = ordersHistory,
+            MonthlyVolumeHistory = monthlyVolumeHistory,
             TopProducts = topProducts
         };
     }
