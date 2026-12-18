@@ -47,9 +47,16 @@ export const LoginPage: React.FC = () => {
     }
   };
 
-  const fillDemoAdmin = () => {
-    setEmail('admin@ordermanagement.com');
-    setPassword('AdminPassword123!');
+  // Public demo account, configured at build time (VITE_DEMO_EMAIL / VITE_DEMO_PASSWORD).
+  // The box is hidden when they are not set. Never put admin credentials here.
+  const demoEmail = import.meta.env.VITE_DEMO_EMAIL as string | undefined;
+  const demoPassword = import.meta.env.VITE_DEMO_PASSWORD as string | undefined;
+  const hasDemo = Boolean(demoEmail && demoPassword);
+
+  const fillDemoUser = () => {
+    if (!hasDemo) return;
+    setEmail(demoEmail!);
+    setPassword(demoPassword!);
     setError(null);
   };
 
@@ -155,21 +162,23 @@ export const LoginPage: React.FC = () => {
         </form>
 
         {/* Demo Helper Box */}
-        <div className="demo-credentials-box">
-          <div className="flex-between">
-            <span className="text-xs text-muted font-medium">Credencial Administrador inicial:</span>
-            <button
-              type="button"
-              className="btn-link text-xs"
-              onClick={fillDemoAdmin}
-            >
-              Autocompletar
-            </button>
+        {hasDemo && (
+          <div className="demo-credentials-box">
+            <div className="flex-between">
+              <span className="text-xs text-muted font-medium">Cuenta de demostración (usuario normal):</span>
+              <button
+                type="button"
+                className="btn-link text-xs"
+                onClick={fillDemoUser}
+              >
+                Autocompletar
+              </button>
+            </div>
+            <code className="demo-code">
+              {demoEmail} / {demoPassword}
+            </code>
           </div>
-          <code className="demo-code">
-            admin@ordermanagement.com / AdminPassword123!
-          </code>
-        </div>
+        )}
       </div>
     </div>
   );
