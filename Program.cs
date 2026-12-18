@@ -1,4 +1,7 @@
+using System.Security.Claims;
 using System.Text;
+using System.Threading.RateLimiting;
+using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
@@ -71,6 +74,47 @@ builder.Services.AddAuthorization(options =>
     options.AddPolicy("NormalOnly", policy => policy.RequireRole("normal"));
 });
 
+// Rate limiting: protects the public demo from brute-force logins and order spam.
+// Render sits behind one proxy: the last X-Forwarded-For entry is the IP it saw (earlier entries can be spoofed).
+static string ClientIp(HttpContext ctx) =>
+    ctx.Request.Headers["X-Forwarded-For"].FirstOrDefault()?.Split(',').Last().Trim()
+    ?? ctx.Connection.RemoteIpAddress?.ToString()
+    ?? "unknown";
+
+builder.Services.AddRateLimiter(options =>
+{
+    options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+    options.OnRejected = async (context, cancellationToken) =>
+    {
+        context.HttpContext.Response.ContentType = "application/json";
+        await context.HttpContext.Response.WriteAsync(
+            "{\"message\":\"Demasiadas solicitudes. Intenta de nuevo en unos minutos.\"}",
+            cancellationToken);
+    };
+
+    // Login: 10 attempts per minute per IP
+    options.AddPolicy("login", httpContext =>
+        RateLimitPartition.GetFixedWindowLimiter(
+            ClientIp(httpContext),
+            _ => new FixedWindowRateLimiterOptions
+            {
+                PermitLimit = 10,
+                Window = TimeSpan.FromMinutes(1),
+                QueueLimit = 0
+            }));
+
+    // Order writes: 20 per 10 minutes per user (falls back to IP)
+    options.AddPolicy("writes", httpContext =>
+        RateLimitPartition.GetFixedWindowLimiter(
+            httpContext.User.FindFirst(ClaimTypes.NameIdentifier)?.Value ?? ClientIp(httpContext),
+            _ => new FixedWindowRateLimiterOptions
+            {
+                PermitLimit = 20,
+                Window = TimeSpan.FromMinutes(10),
+                QueueLimit = 0
+            }));
+});
+
 // Configure CORS (allows any frontend in development)
 builder.Services.AddCors(options =>
 {
@@ -140,6 +184,7 @@ if (!app.Environment.IsDevelopment())
 
 app.UseAuthentication();
 app.UseAuthorization();
+app.UseRateLimiter();
 
 app.MapControllers();
 
