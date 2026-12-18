@@ -4,16 +4,16 @@ public class DashboardSummaryDto
 {
     public int CompanyId { get; set; }
     public string CompanyName { get; set; } = string.Empty;
-    public List<MonthYearOrderCountDto> OrdersHistory { get; set; } = new();
+    public List<MonthYearOrderVolumeDto> MonthlyVolumeHistory { get; set; } = new();
     public List<ProductOrderCountDto> TopProducts { get; set; } = new();
 }
 
-public class MonthYearOrderCountDto
+public class MonthYearOrderVolumeDto
 {
     public int Year { get; set; }
     public int Month { get; set; }
     public string MonthName { get; set; } = string.Empty;
-    public int OrderCount { get; set; }
+    public decimal TotalVolume { get; set; }
 }
 
 public class ProductOrderCountDto

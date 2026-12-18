@@ -14,11 +14,18 @@ var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddControllers();
 
 // Configure Npgsql Data Source with Enum Mapping
+// Connection string comes from environment variables (ConnectionStrings__DefaultConnection)
+// or user-secrets; appsettings.json only contains a placeholder.
 var connectionString = builder.Configuration.GetConnectionString("DefaultConnection");
-var dataSource = NpgsqlDataSource.Create(connectionString!);
+if (string.IsNullOrWhiteSpace(connectionString))
+    throw new InvalidOperationException("Connection string 'DefaultConnection' is not configured");
+
+var dataSourceBuilder = new NpgsqlDataSourceBuilder(connectionString);
+dataSourceBuilder.MapEnum<UserRole>("user_role");
+var dataSource = dataSourceBuilder.Build();
 
 builder.Services.AddDbContext<ApplicationDbContext>(options =>
-    options.UseNpgsql(dataSource));
+    options.UseNpgsql(dataSource, npgsql => npgsql.MapEnum<UserRole>("user_role")));
 
 // Register Application Services
 builder.Services.AddScoped<IPasswordHasher, PasswordHasher>();
@@ -31,7 +38,12 @@ builder.Services.AddScoped<IAdminService, AdminService>();
 
 // Configure JWT Authentication
 var jwtSettings = builder.Configuration.GetSection("JwtSettings");
-var secret = jwtSettings.GetValue<string>("Secret") ?? throw new InvalidOperationException("JWT Secret is not configured");
+// JWT secret comes from environment variables (JwtSettings__Secret) or user-secrets.
+var secret = jwtSettings.GetValue<string>("Secret");
+if (string.IsNullOrWhiteSpace(secret) || secret.StartsWith("REPLACE_ME", StringComparison.Ordinal))
+    throw new InvalidOperationException("JWT Secret is not configured. Set JwtSettings__Secret or use dotnet user-secrets.");
+if (Encoding.UTF8.GetByteCount(secret) < 32)
+    throw new InvalidOperationException("JWT Secret must be at least 32 bytes long.");
 
 builder.Services.AddAuthentication(options =>
 {
@@ -111,15 +123,13 @@ builder.Services.AddSwaggerGen(options =>
 var app = builder.Build();
 
 // Configure the HTTP request pipeline.
-if (app.Environment.IsDevelopment())
+// Swagger is enabled in all environments (including Production) and served at /swagger
+app.UseSwagger();
+app.UseSwaggerUI(options =>
 {
-    app.UseSwagger();
-    app.UseSwaggerUI(options =>
-    {
-        options.SwaggerEndpoint("/swagger/v1/swagger.json", "Order Management API v1");
-        options.RoutePrefix = string.Empty; // Serve Swagger UI at root (/)
-    });
-}
+    options.SwaggerEndpoint("/swagger/v1/swagger.json", "Order Management API v1");
+    options.RoutePrefix = "swagger";
+});
 
 app.UseCors("AllowAll");
 
@@ -133,7 +143,10 @@ app.UseAuthorization();
 
 app.MapControllers();
 
-// Seed default administrator if users table is empty
+// Redirect root (/) to Swagger UI
+app.MapGet("/", () => Results.Redirect("/swagger")).ExcludeFromDescription();
+
+// Apply pending migrations and seed default administrator if users table is empty
 using (var scope = app.Services.CreateScope())
 {
     var logger = scope.ServiceProvider.GetRequiredService<ILogger<Program>>();
@@ -141,6 +154,9 @@ using (var scope = app.Services.CreateScope())
     {
         var context = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
         var hasher = scope.ServiceProvider.GetRequiredService<IPasswordHasher>();
+
+        context.Database.Migrate();
+        logger.LogInformation("Migraciones de base de datos aplicadas correctamente.");
 
         if (!context.Users.Any())
         {
@@ -160,7 +176,7 @@ using (var scope = app.Services.CreateScope())
     }
     catch (Exception ex)
     {
-        logger.LogError(ex, "No se pudo conectar a la base de datos durante el seeding inicial. Verifique la cadena de conexión en appsettings.json.");
+        logger.LogError(ex, "No se pudieron aplicar las migraciones o el seeding inicial. Verifique la cadena de conexión (ConnectionStrings__DefaultConnection).");
     }
 }
 

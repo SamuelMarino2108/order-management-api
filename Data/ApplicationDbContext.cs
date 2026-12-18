@@ -23,17 +23,13 @@ public class ApplicationDbContext : DbContext
     {
         base.OnModelCreating(modelBuilder);
 
+        // PostgreSQL enum type for user roles ('admin' / 'normal', via [PgName])
+        modelBuilder.HasPostgresEnum<UserRole>(name: "user_role");
+
         // users configuration
         modelBuilder.Entity<User>(entity =>
         {
             entity.HasIndex(u => u.Email).IsUnique();
-
-            // Almacena el rol como texto ('admin' / 'normal') en columna VARCHAR
-            entity.Property(u => u.Role)
-                .HasConversion(
-                    v => v.ToString().ToLower(),
-                    v => Enum.Parse<UserRole>(v, ignoreCase: true)
-                );
 
             entity.HasOne(u => u.Creator)
                 .WithMany(u => u.CreatedUsers)
