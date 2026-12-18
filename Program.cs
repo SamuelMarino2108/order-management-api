@@ -122,15 +122,13 @@ builder.Services.AddSwaggerGen(options =>
 var app = builder.Build();
 
 // Configure the HTTP request pipeline.
-if (app.Environment.IsDevelopment())
+// Swagger is enabled in all environments (including Production) and served at /swagger
+app.UseSwagger();
+app.UseSwaggerUI(options =>
 {
-    app.UseSwagger();
-    app.UseSwaggerUI(options =>
-    {
-        options.SwaggerEndpoint("/swagger/v1/swagger.json", "Order Management API v1");
-        options.RoutePrefix = string.Empty; // Serve Swagger UI at root (/)
-    });
-}
+    options.SwaggerEndpoint("/swagger/v1/swagger.json", "Order Management API v1");
+    options.RoutePrefix = "swagger";
+});
 
 app.UseCors("AllowAll");
 
@@ -143,6 +141,9 @@ app.UseAuthentication();
 app.UseAuthorization();
 
 app.MapControllers();
+
+// Redirect root (/) to Swagger UI
+app.MapGet("/", () => Results.Redirect("/swagger")).ExcludeFromDescription();
 
 // Apply pending migrations and seed default administrator if users table is empty
 using (var scope = app.Services.CreateScope())
