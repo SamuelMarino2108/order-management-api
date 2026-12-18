@@ -14,11 +14,18 @@ var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddControllers();
 
 // Configure Npgsql Data Source with Enum Mapping
+// Connection string comes from environment variables (ConnectionStrings__DefaultConnection)
+// or user-secrets; appsettings.json only contains a placeholder.
 var connectionString = builder.Configuration.GetConnectionString("DefaultConnection");
-var dataSource = NpgsqlDataSource.Create(connectionString!);
+if (string.IsNullOrWhiteSpace(connectionString))
+    throw new InvalidOperationException("Connection string 'DefaultConnection' is not configured");
+
+var dataSourceBuilder = new NpgsqlDataSourceBuilder(connectionString);
+dataSourceBuilder.MapEnum<UserRole>("user_role");
+var dataSource = dataSourceBuilder.Build();
 
 builder.Services.AddDbContext<ApplicationDbContext>(options =>
-    options.UseNpgsql(dataSource));
+    options.UseNpgsql(dataSource, npgsql => npgsql.MapEnum<UserRole>("user_role")));
 
 // Register Application Services
 builder.Services.AddScoped<IPasswordHasher, PasswordHasher>();
