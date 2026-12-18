@@ -75,11 +75,15 @@ builder.Services.AddAuthorization(options =>
 });
 
 // Rate limiting: protects the public demo from brute-force logins and order spam.
-// Render sits behind one proxy: the last X-Forwarded-For entry is the IP it saw (earlier entries can be spoofed).
-static string ClientIp(HttpContext ctx) =>
-    ctx.Request.Headers["X-Forwarded-For"].FirstOrDefault()?.Split(',').Last().Trim()
-    ?? ctx.Connection.RemoteIpAddress?.ToString()
-    ?? "unknown";
+// Render runs behind Cloudflare, which sets CF-Connecting-IP / True-Client-IP to the real client IP.
+static string ClientIp(HttpContext ctx)
+{
+    var ip = ctx.Request.Headers["CF-Connecting-IP"].FirstOrDefault()
+        ?? ctx.Request.Headers["True-Client-IP"].FirstOrDefault()
+        ?? ctx.Request.Headers["X-Forwarded-For"].FirstOrDefault()?.Split(',')[0].Trim()
+        ?? ctx.Connection.RemoteIpAddress?.ToString();
+    return string.IsNullOrWhiteSpace(ip) ? "unknown" : ip;
+}
 
 builder.Services.AddRateLimiter(options =>
 {
