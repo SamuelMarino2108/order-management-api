@@ -144,7 +144,7 @@ app.UseAuthorization();
 
 app.MapControllers();
 
-// Seed default administrator if users table is empty
+// Apply pending migrations and seed default administrator if users table is empty
 using (var scope = app.Services.CreateScope())
 {
     var logger = scope.ServiceProvider.GetRequiredService<ILogger<Program>>();
@@ -152,6 +152,9 @@ using (var scope = app.Services.CreateScope())
     {
         var context = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
         var hasher = scope.ServiceProvider.GetRequiredService<IPasswordHasher>();
+
+        context.Database.Migrate();
+        logger.LogInformation("Migraciones de base de datos aplicadas correctamente.");
 
         if (!context.Users.Any())
         {
@@ -171,7 +174,7 @@ using (var scope = app.Services.CreateScope())
     }
     catch (Exception ex)
     {
-        logger.LogError(ex, "No se pudo conectar a la base de datos durante el seeding inicial. Verifique la cadena de conexión en appsettings.json.");
+        logger.LogError(ex, "No se pudieron aplicar las migraciones o el seeding inicial. Verifique la cadena de conexión (ConnectionStrings__DefaultConnection).");
     }
 }
 
