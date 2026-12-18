@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 using OrderManagementApi.Dtos;
 using OrderManagementApi.Services;
 
@@ -67,6 +68,7 @@ public class OrderController : BaseApiController
     }
 
     [HttpPost]
+    [EnableRateLimiting("writes")]
     public async Task<IActionResult> Create([FromBody] OrderCreateDto createDto)
     {
         try
@@ -90,6 +92,7 @@ public class OrderController : BaseApiController
     }
 
     [HttpPut("{id}")]
+    [EnableRateLimiting("writes")]
     public async Task<IActionResult> Update(int id, [FromBody] OrderUpdateDto updateDto)
     {
         try
