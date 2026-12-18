@@ -37,7 +37,12 @@ builder.Services.AddScoped<IExcelService, ExcelService>();
 
 // Configure JWT Authentication
 var jwtSettings = builder.Configuration.GetSection("JwtSettings");
-var secret = jwtSettings.GetValue<string>("Secret") ?? throw new InvalidOperationException("JWT Secret is not configured");
+// JWT secret comes from environment variables (JwtSettings__Secret) or user-secrets.
+var secret = jwtSettings.GetValue<string>("Secret");
+if (string.IsNullOrWhiteSpace(secret) || secret.StartsWith("REPLACE_ME", StringComparison.Ordinal))
+    throw new InvalidOperationException("JWT Secret is not configured. Set JwtSettings__Secret or use dotnet user-secrets.");
+if (Encoding.UTF8.GetByteCount(secret) < 32)
+    throw new InvalidOperationException("JWT Secret must be at least 32 bytes long.");
 
 builder.Services.AddAuthentication(options =>
 {
